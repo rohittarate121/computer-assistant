@@ -84,3 +84,13 @@ def test_result_is_immutable():
     result = make()
     with pytest.raises(ValidationError):
         result.status = Status.ERROR
+
+
+def test_ok_result_needs_a_kind():
+    with pytest.raises(ValidationError):
+        make(kind=None)
+
+
+def test_failed_result_may_omit_kind():
+    failed = make(status=Status.ERROR, data=None, kind=None, reason="because")
+    assert failed.kind is None
