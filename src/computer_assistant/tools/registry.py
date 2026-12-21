@@ -33,6 +33,10 @@ class ToolPermissionDenied(ToolFailure):
     status = Status.PERMISSION_DENIED
 
 
+class ToolTimeout(ToolFailure):
+    status = Status.TIMEOUT
+
+
 @dataclass(frozen=True)
 class HandlerOutput:
     data: dict[str, Any]
