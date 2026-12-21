@@ -59,6 +59,18 @@ def registry(calls):
     return reg
 
 
+class AlwaysConsent:
+    """A stand-in for tests that are not about consent."""
+
+    def allows(self, scope, *, provider=None, model=None):
+        return True
+
+
 @pytest.fixture
-def executor(registry):
-    return ToolExecutor(registry, Policy(DEFAULT_ALLOWED_TOOLS))
+def consent():
+    return AlwaysConsent()
+
+
+@pytest.fixture
+def executor(registry, consent):
+    return ToolExecutor(registry, Policy(DEFAULT_ALLOWED_TOOLS), consent)

@@ -45,12 +45,12 @@ def test_unlisted_tool_is_blocked_and_never_runs(executor, calls):
     assert calls == []
 
 
-def test_a_crashing_policy_blocks_everything(registry, calls):
+def test_a_crashing_policy_blocks_everything(registry, calls, consent):
     class Broken(Policy):
         def authorize(self, tool_name):
             raise RuntimeError("boom")
 
-    result = ToolExecutor(registry, Broken(DEFAULT_ALLOWED_TOOLS)).execute(
+    result = ToolExecutor(registry, Broken(DEFAULT_ALLOWED_TOOLS), consent).execute(
         "get_cpu_info"
     )
     assert result.status is Status.BLOCKED
@@ -81,12 +81,12 @@ def test_a_handler_returning_the_wrong_type_is_an_error(executor):
     assert executor.execute("get_board_info").status is Status.ERROR
 
 
-def test_the_executor_never_raises(registry):
+def test_the_executor_never_raises(registry, consent):
     def broken_get(name):
         raise RuntimeError("registry exploded")
 
     registry.get = broken_get
-    result = ToolExecutor(registry, Policy(DEFAULT_ALLOWED_TOOLS)).execute(
+    result = ToolExecutor(registry, Policy(DEFAULT_ALLOWED_TOOLS), consent).execute(
         "get_cpu_info"
     )
     assert result.status is Status.ERROR

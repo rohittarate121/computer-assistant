@@ -113,7 +113,7 @@ def test_the_ai_view_leaves_out_internal_fields():
     assert "source" not in AiView.model_fields
 
 
-def test_a_secret_in_tool_output_never_reaches_the_ai_view():
+def test_a_secret_in_tool_output_never_reaches_the_ai_view(consent):
     def handler(_):
         return HandlerOutput(data={"model": "Intel", "cores": 8, "serial": FAKE_SECRET})
 
@@ -121,7 +121,7 @@ def test_a_secret_in_tool_output_never_reaches_the_ai_view():
     registry.register(
         ToolSpec("get_cpu_info", "fake", DataKind.STATIC, "fake", handler)
     )
-    executor = ToolExecutor(registry, Policy(frozenset({"get_cpu_info"})))
+    executor = ToolExecutor(registry, Policy(frozenset({"get_cpu_info"})), consent)
 
     result = executor.execute("get_cpu_info")
     assert (
