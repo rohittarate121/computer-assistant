@@ -5,6 +5,7 @@ import logging
 from pydantic import BaseModel
 
 from computer_assistant.models import Status, ToolResult
+from computer_assistant.security.consent import ConsentChecker, Scope
 from computer_assistant.security.policy import Policy, check_gate1
 from computer_assistant.tools.registry import (
     HandlerOutput,
@@ -16,6 +17,7 @@ from computer_assistant.tools.registry import (
 log = logging.getLogger(__name__)
 
 _UNKNOWN = "unknown"
+_NO_CONSENT = "permission to read computer information has not been given"
 
 
 def _failure(tool: str, status: Status, reason: str, source: str) -> ToolResult:
@@ -31,9 +33,12 @@ def _validate_arguments(spec: ToolSpec, arguments: object) -> BaseModel:
 
 
 class ToolExecutor:
-    def __init__(self, registry: ToolRegistry, policy: Policy) -> None:
+    def __init__(
+        self, registry: ToolRegistry, policy: Policy, consent: ConsentChecker
+    ) -> None:
         self._registry = registry
         self._policy = policy
+        self._consent = consent
 
     def execute(self, tool_name: object, arguments: object = None) -> ToolResult:
         """Run a tool request. This never raises: every outcome is a ToolResult."""
@@ -50,6 +55,8 @@ class ToolExecutor:
         if not decision.allowed:
             return _failure(_UNKNOWN, Status.BLOCKED, decision.reason, "gate1")
         name = str(tool_name)  # Gate 1 only lets plain strings through
+        if not self._consent_given():
+            return _failure(name, Status.BLOCKED, _NO_CONSENT, "consent")
         spec = self._registry.get(name)
         if spec is None:
             return _failure(
@@ -62,6 +69,13 @@ class ToolExecutor:
                 name, Status.BLOCKED, "the tool input is not valid", "validation"
             )
         return self._run(spec, tool_input)
+
+    def _consent_given(self) -> bool:
+        try:
+            return self._consent.allows(Scope.COMPUTER_DATA) is True
+        except Exception:
+            log.exception("consent check crashed; denying")
+            return False
 
     def _run(self, spec: ToolSpec, tool_input: BaseModel) -> ToolResult:
         try:
