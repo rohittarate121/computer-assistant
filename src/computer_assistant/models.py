@@ -34,7 +34,7 @@ class ToolResult(BaseModel):
 
     tool: str = Field(min_length=1)
     status: Status
-    kind: DataKind
+    kind: DataKind | None = None
     source: str = Field(min_length=1)
     data: dict[str, Any] | None = None
     reason: str | None = None
@@ -46,6 +46,10 @@ class ToolResult(BaseModel):
         if self.status in _CARRIES_DATA:
             if self.data is None:
                 raise ValueError("ok and partial results must carry data")
+            if self.kind is None:
+                raise ValueError(
+                    "ok and partial results must say if data is static or live"
+                )
         else:
             if self.data is not None:
                 raise ValueError("a failed result must not carry data")
