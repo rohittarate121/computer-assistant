@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from computer_assistant.models import Status, ToolResult
 from computer_assistant.security.consent import ConsentChecker, Scope
 from computer_assistant.security.policy import Policy, check_gate1
+from computer_assistant.tools.limits import CallLimiter
 from computer_assistant.tools.registry import (
     HandlerOutput,
     ToolFailure,
@@ -18,6 +19,7 @@ log = logging.getLogger(__name__)
 
 _UNKNOWN = "unknown"
 _NO_CONSENT = "permission to read computer information has not been given"
+_LIMITS_FAILED = "the usage limits could not be checked"
 
 
 def _failure(tool: str, status: Status, reason: str, source: str) -> ToolResult:
@@ -34,11 +36,16 @@ def _validate_arguments(spec: ToolSpec, arguments: object) -> BaseModel:
 
 class ToolExecutor:
     def __init__(
-        self, registry: ToolRegistry, policy: Policy, consent: ConsentChecker
+        self,
+        registry: ToolRegistry,
+        policy: Policy,
+        consent: ConsentChecker,
+        limiter: CallLimiter | None = None,
     ) -> None:
         self._registry = registry
         self._policy = policy
         self._consent = consent
+        self._limiter = limiter if limiter is not None else CallLimiter()
 
     def execute(self, tool_name: object, arguments: object = None) -> ToolResult:
         """Run a tool request. This never raises: every outcome is a ToolResult."""
@@ -68,7 +75,22 @@ class ToolExecutor:
             return _failure(
                 name, Status.BLOCKED, "the tool input is not valid", "validation"
             )
-        return self._run(spec, tool_input)
+        args_key = tool_input.model_dump_json()
+        try:
+            verdict = self._limiter.before(spec, args_key)
+        except Exception:
+            log.exception("limit check crashed; denying")
+            return _failure(name, Status.BLOCKED, _LIMITS_FAILED, "limits")
+        if verdict.result is not None:
+            return verdict.result
+        if verdict.deny_reason is not None:
+            return _failure(name, Status.BLOCKED, verdict.deny_reason, "limits")
+        result = self._run(spec, tool_input)
+        try:
+            self._limiter.after(spec, args_key, result)
+        except Exception:
+            log.exception("limit bookkeeping failed; the result is still returned")
+        return result
 
     def _consent_given(self) -> bool:
         try:
