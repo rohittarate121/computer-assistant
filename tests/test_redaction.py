@@ -69,9 +69,10 @@ def test_invalid_rules_are_blocked():
 
 
 def test_a_result_that_is_too_large_is_blocked():
-    rules = {"get_cpu_info": {"blob": True}}
-    view = redact_for_ai(ok_result({"blob": "x" * (MAX_AI_BYTES + 1)}), rules)
+    rules = {"get_cpu_info": {"items": True}}
+    view = redact_for_ai(ok_result({"items": ["y" * 200] * 400}), rules)
     assert view.status is Status.BLOCKED
+    assert 400 * 200 > MAX_AI_BYTES
 
 
 def test_data_nested_too_deeply_is_blocked():
