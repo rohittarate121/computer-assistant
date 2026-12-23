@@ -5,6 +5,8 @@ looked at. If anything goes wrong, the AI is shown a "blocked" view and no data.
 """
 
 import logging
+import re
+import unicodedata
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from types import MappingProxyType
@@ -22,7 +24,11 @@ log = logging.getLogger(__name__)
 SAFE_FIELDS: Mapping[str, Any] = MappingProxyType({})
 
 MAX_AI_BYTES = 32_768
+MAX_TEXT_CHARS = 200
 _MAX_DEPTH = 5
+_DROPPED = {"Cc", "Cf", "Cs", "Co", "Cn"}  # control, invisible, unassigned characters
+_LINE_BREAKS = {"Zl", "Zp"}
+_SPACES = re.compile(r" {2,}")
 _SCALARS = (str, int, float, bool, type(None))
 _BLOCKED_REASON = "the result could not be shared safely"
 
@@ -45,16 +51,35 @@ class AiView(BaseModel):
     collected_at: datetime
 
 
+def _clean_text(value: str) -> str:
+    """Make free text safe to show an AI: one line, no hidden characters, short."""
+    kept = []
+    for char in value:
+        category = unicodedata.category(char)
+        if char in "\r\n\t" or category in _LINE_BREAKS:
+            kept.append(" ")
+        elif category not in _DROPPED:
+            kept.append(char)
+    text = _SPACES.sub(" ", "".join(kept)).strip()
+    if len(text) > MAX_TEXT_CHARS:
+        return text[: MAX_TEXT_CHARS - 3] + "..."
+    return text
+
+
 def _keep(value: object, rule: object, depth: int) -> object:
     if depth > _MAX_DEPTH:
         raise RedactionError("data is nested too deeply")
     if rule is True:
+        if isinstance(value, str):
+            return _clean_text(value)
         if isinstance(value, _SCALARS):
             return value
         if isinstance(value, list) and all(
             isinstance(item, _SCALARS) for item in value
         ):
-            return list(value)
+            return [
+                _clean_text(item) if isinstance(item, str) else item for item in value
+            ]
         raise RedactionError("an allowed field holds an unexpected type")
     if isinstance(rule, Mapping):
         if isinstance(value, Mapping):
@@ -87,8 +112,8 @@ def _redact(result: ToolResult, rules: Mapping[str, Any]) -> AiView:
         status=result.status,
         kind=result.kind,
         data=data,
-        reason=result.reason,
-        missing_fields=result.missing_fields,
+        reason=None if result.reason is None else _clean_text(result.reason),
+        missing_fields=tuple(_clean_text(name) for name in result.missing_fields),
         collected_at=result.collected_at,
     )
     if len(view.model_dump_json()) > MAX_AI_BYTES:
