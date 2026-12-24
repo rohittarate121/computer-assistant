@@ -1,0 +1,22 @@
+"""The Gate 2 allow-list: which fields of each tool the AI may see. One file to review.
+
+For each tool: True means "send this value", and a dict means "send only the listed
+fields inside it". A tool that is not listed here sends nothing, so a new tool stays
+private until someone reviews its fields and adds them here.
+"""
+
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Any
+
+SAFE_FIELDS: Mapping[str, Any] = MappingProxyType(
+    {
+        "get_os_info": {
+            "system": True,
+            "name": True,
+            "version": True,
+            "architecture": True,
+            "kernel": True,
+        },
+    }
+)

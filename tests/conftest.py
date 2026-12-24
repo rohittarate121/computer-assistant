@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from computer_assistant.models import DataKind
@@ -74,3 +76,15 @@ def consent():
 @pytest.fixture
 def executor(registry, consent):
     return ToolExecutor(registry, Policy(DEFAULT_ALLOWED_TOOLS), consent)
+
+
+@pytest.fixture(autouse=True)
+def restore_logging():
+    """Tests that configure logging must not leave it changed for other tests."""
+    yield
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        if getattr(handler, "_computer_assistant_safe_handler", False):
+            root.removeHandler(handler)
+    root.setLevel(logging.WARNING)
+    logging.getLogger("computer_assistant").setLevel(logging.NOTSET)

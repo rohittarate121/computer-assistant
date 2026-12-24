@@ -1,0 +1,137 @@
+"""The command line. This is the only module that prints."""
+
+import argparse
+import json
+import sys
+from collections.abc import Callable, Sequence
+from typing import TextIO
+
+from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
+from computer_assistant.logging_setup import configure_logging
+from computer_assistant.models import Status, ToolResult
+from computer_assistant.paths import ensure_app_dir
+from computer_assistant.security.consent import (
+    ConsentError,
+    ConsentStore,
+    Scope,
+    default_consent_path,
+)
+from computer_assistant.security.field_rules import SAFE_FIELDS
+from computer_assistant.security.policy import default_policy
+from computer_assistant.security.redaction import redact_for_ai
+from computer_assistant.tools.builtin import BUILTIN_TOOLS, build_registry
+from computer_assistant.tools.executor import ToolExecutor
+
+_NEED_CONSENT = (
+    "I do not have permission yet. Run: python -m computer_assistant consent grant"
+)
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="computer-assistant",
+        description="A safe, read-only assistant for facts about your computer.",
+    )
+    parser.add_argument(
+        "--debug", action="store_true", help="show detailed (cleaned) logs"
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    consent = commands.add_parser(
+        "consent", help="see or change what the assistant may do"
+    )
+    consent.add_argument("action", choices=["status", "grant", "revoke"])
+    specs = commands.add_parser(
+        "specs", help="show facts about this computer (no AI involved)"
+    )
+    specs.add_argument(
+        "--ai-view", action="store_true", help="also show what an AI may see"
+    )
+    return parser
+
+
+def _indent(text: str) -> str:
+    return "\n".join("  " + line for line in text.splitlines())
+
+
+def _consent(
+    action: str, store: ConsentStore, input_fn: Callable[[str], str], out: TextIO
+) -> int:
+    try:
+        if action == "status":
+            allowed = store.allows(Scope.COMPUTER_DATA)
+            state = "allowed" if allowed else "not allowed"
+            print(f"Reading facts about this computer: {state}", file=out)
+            print("Sending anything to a cloud AI: not available yet", file=out)
+            return 0
+        if action == "revoke":
+            store.revoke_all()
+            print("All permissions were removed.", file=out)
+            return 0
+        print("If you allow this, the assistant may read these facts:", file=out)
+        for spec in BUILTIN_TOOLS:
+            fields = ", ".join(SAFE_FIELDS.get(spec.name, {}))
+            print(f"  - {spec.name}: {fields}", file=out)
+        print("Nothing is sent anywhere and nothing is changed.", file=out)
+        print("You can remove this permission at any time.", file=out)
+        if input_fn('Type "yes" to allow: ').strip().lower() != "yes":
+            print("Nothing was changed.", file=out)
+            return 1
+        store.grant(Scope.COMPUTER_DATA)
+        print("Allowed.", file=out)
+        return 0
+    except ConsentError:
+        print(
+            "Your choice could not be saved. Reading stays blocked until it can be.",
+            file=out,
+        )
+        return 1
+
+
+def _show(result: ToolResult, ai_view: bool, out: TextIO) -> None:
+    print(f"{result.tool}: {result.status.value}", file=out)
+    if result.reason:
+        print(f"  reason: {result.reason}", file=out)
+    if result.data is not None:
+        print(_indent(json.dumps(result.data, indent=2, default=str)), file=out)
+    if result.missing_fields:
+        print(f"  missing: {', '.join(result.missing_fields)}", file=out)
+    if ai_view:
+        view = redact_for_ai(result)
+        print("  what an AI would see:", file=out)
+        print(
+            _indent(view.model_dump_json(indent=2, exclude={"collected_at"})), file=out
+        )
+
+
+def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
+    if not store.allows(Scope.COMPUTER_DATA):
+        print(_NEED_CONSENT, file=out)
+        return 1
+    audit = AuditLog(default_audit_path())
+    audit.prune()
+    executor = AuditedExecutor(
+        ToolExecutor(build_registry(), default_policy(), store), audit
+    )
+    exit_code = 0
+    for spec in BUILTIN_TOOLS:
+        result = executor.execute(spec.name)
+        _show(result, ai_view, out)
+        if result.status not in (Status.OK, Status.PARTIAL):
+            exit_code = 1
+    return exit_code
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    input_fn: Callable[[str], str] = input,
+    out: TextIO | None = None,
+) -> int:
+    out = out if out is not None else sys.stdout
+    args = _parser().parse_args(argv)
+    configure_logging(debug=args.debug)
+    ensure_app_dir()
+    store = ConsentStore(default_consent_path())
+    if args.command == "consent":
+        return _consent(args.action, store, input_fn, out)
+    return _specs(args.ai_view, store, out)
