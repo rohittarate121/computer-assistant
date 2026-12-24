@@ -9,19 +9,14 @@ import re
 import unicodedata
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from types import MappingProxyType
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from computer_assistant.models import DataKind, Status, ToolResult
+from computer_assistant.security.field_rules import SAFE_FIELDS
 
 log = logging.getLogger(__name__)
-
-# For each tool: which fields may reach the AI. True means "send this value", and a
-# dict means "send only the listed fields inside it". A tool that is not listed here
-# sends nothing, so a new tool stays private until its fields are reviewed and added.
-SAFE_FIELDS: Mapping[str, Any] = MappingProxyType({})
 
 MAX_AI_BYTES = 32_768
 MAX_TEXT_CHARS = 200

@@ -1,0 +1,102 @@
+import io
+import os
+import sys
+
+import pytest
+
+from computer_assistant.cli import main
+
+SUPPORTED = sys.platform == "win32" or sys.platform.startswith("linux")
+
+
+@pytest.fixture(autouse=True)
+def private_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("COMPUTER_ASSISTANT_HOME", str(tmp_path / "home"))
+    return tmp_path / "home"
+
+
+def run(*argv, answer="yes"):
+    out = io.StringIO()
+    code = main(list(argv), input_fn=lambda prompt: answer, out=out)
+    return code, out.getvalue()
+
+
+def test_permission_starts_off():
+    code, text = run("consent", "status")
+    assert code == 0
+    assert "not allowed" in text
+
+
+def test_granting_needs_a_yes():
+    code, _ = run("consent", "grant", answer="no")
+    assert code == 1
+    assert "not allowed" in run("consent", "status")[1]
+    code, _ = run("consent", "grant", answer="YES")
+    assert code == 0
+    assert "Reading facts about this computer: allowed" in run("consent", "status")[1]
+
+
+def test_the_grant_screen_lists_what_will_be_read():
+    _, text = run("consent", "grant", answer="no")
+    assert "get_os_info" in text
+    assert "architecture" in text
+    assert "Nothing is sent anywhere" in text
+
+
+def test_revoking_removes_permission():
+    run("consent", "grant")
+    code, _ = run("consent", "revoke")
+    assert code == 0
+    assert "not allowed" in run("consent", "status")[1]
+
+
+def test_specs_refuses_without_permission():
+    code, text = run("specs")
+    assert code == 1
+    assert "consent grant" in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_specs_shows_real_facts_after_permission():
+    run("consent", "grant")
+    code, text = run("specs")
+    assert code == 0
+    assert "get_os_info: ok" in text
+    assert '"system"' in text
+    assert "what an AI would see" not in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_the_ai_view_can_be_shown():
+    run("consent", "grant")
+    code, text = run("specs", "--ai-view")
+    assert code == 0
+    assert "what an AI would see" in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_running_specs_leaves_a_metadata_only_audit_record(private_home):
+    run("consent", "grant")
+    run("specs")
+    text = (private_home / "audit.jsonl").read_text(encoding="utf-8")
+    assert "get_os_info" in text
+    assert '"system"' not in text
+    assert "architecture" not in text
+
+
+def test_a_choice_that_cannot_be_saved_is_reported(monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", broken)
+    code, text = run("consent", "grant")
+    assert code == 1
+    assert "could not be saved" in text
+
+
+def test_a_missing_or_unknown_command_is_a_usage_error(capsys):
+    for argv in ([], ["bogus"], ["consent", "bogus"]):
+        with pytest.raises(SystemExit) as stopped:
+            main(argv)
+        assert stopped.value.code == 2
+    assert "usage" in capsys.readouterr().err.lower()
