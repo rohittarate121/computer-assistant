@@ -49,17 +49,21 @@ every part. Owner: Rohit (B.Tech CSE, CDAC; knows Java, Spring Boot, React, SQL)
   Verified on the owner's laptop: Windows 11 Home Single Language 10.0.26300 AMD64.
 - Tests: 281 passed on Linux; on Windows 278 passed + 3 skipped (Linux-only file
   permission tests). Ruff clean.
+- Step 2.2: get_cpu_info tool (model, physical cores, logical processors,
+  architecture). First tool to use run_command: lscpu (in the C locale) on Linux and a
+  fixed Win32_Processor query on Windows. POLICY_VERSION is now 2, so consent must be
+  granted again. A guard test keeps forbidden field names out of the Gate 2 rules and
+  tool models. Verified on the owner's laptop.
+- Tests: 330 passed on Linux; 327 passed + 3 skipped on Windows. Ruff check clean.
 
 ### In progress
 
-Step 2.2: CPU information tool (model name, cores, threads, architecture). First tool
-to use run_command: lscpu on Linux and a read-only Windows query. Parsers are tested on
-saved sample outputs. Also add a guard test that forbidden field names (see section 4)
-can never appear in the Gate 2 rules or tool data models.
+Step 2.3: memory (total, usage, slots, firmware-reported maximum) and the RAM advice
+rules in code.
 
 ### Remaining
 
-- Phase 2: 2.3 memory (total, usage, slots, firmware-reported maximum) and the RAM
+- Phase 2: 2.4 disks (type, size, free space), GPU name, battery.
   advice rules in code; 2.4 disks (type, size, free space), GPU name, battery.
 - Phase 3: LLM adapters (Gemini, Ollama), agent loop with QuestionBudget, memory kept
   in RAM only, chat CLI, /privacy, /forget, /refresh, evidence line built by code,
@@ -110,9 +114,3 @@ can never appear in the Gate 2 rules or tool data models.
   because the owner's formatter re-wraps lines. Keep replies short; paste only the
   last lines of test output.
 - At the end of each step, update this file.
-
-## 7. How to resume in a new AI chat
-
-Say: "Read docs/PROJECT_STATE.md in my repository rohittarate121/computer-assistant
-first, then continue with the step under 'In progress' and follow section 6."
-If the AI cannot read the repository, paste this file into the chat.

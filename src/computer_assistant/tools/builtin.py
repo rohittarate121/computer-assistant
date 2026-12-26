@@ -1,9 +1,9 @@
 """The tools this assistant ships with."""
 
-from computer_assistant.collectors import os_info
+from computer_assistant.collectors import cpu_info, os_info
 from computer_assistant.tools.registry import ToolRegistry, ToolSpec
 
-BUILTIN_TOOLS: tuple[ToolSpec, ...] = (os_info.SPEC,)
+BUILTIN_TOOLS: tuple[ToolSpec, ...] = (os_info.SPEC, cpu_info.SPEC)
 
 
 def build_registry() -> ToolRegistry:

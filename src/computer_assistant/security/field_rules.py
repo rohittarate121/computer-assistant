@@ -18,5 +18,11 @@ SAFE_FIELDS: Mapping[str, Any] = MappingProxyType(
             "architecture": True,
             "kernel": True,
         },
+        "get_cpu_info": {
+            "model": True,
+            "physical_cores": True,
+            "logical_processors": True,
+            "architecture": True,
+        },
     }
 )
