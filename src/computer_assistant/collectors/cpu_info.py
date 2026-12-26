@@ -5,13 +5,12 @@ Both commands are fixed. The processor ID and serial number are never requested.
 """
 
 import json
-import os
 import platform
 import sys
-from pathlib import PureWindowsPath
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from computer_assistant.collectors.powershell import powershell_path
 from computer_assistant.collectors.runner import run_command
 from computer_assistant.models import DataKind
 from computer_assistant.tools.registry import (
@@ -123,12 +122,6 @@ def parse_windows_cpu(text: str, machine: str) -> HandlerOutput:
     )
 
 
-def _powershell_path() -> str:
-    """The full path, so a powershell.exe in the current folder is never run."""
-    root = PureWindowsPath(os.environ.get("SystemRoot") or r"C:\Windows")
-    return str(root / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe")
-
-
 def _run(argv: tuple[str, ...]) -> str:
     output = run_command(argv, timeout_s=_TIMEOUT_S)
     if output.returncode == _COMMAND_NOT_FOUND:
@@ -140,7 +133,7 @@ def _run(argv: tuple[str, ...]) -> str:
 
 def collect_cpu_info(_tool_input: BaseModel) -> HandlerOutput:
     if sys.platform == "win32":
-        command = (_powershell_path(), "-NoProfile", "-NonInteractive", "-Command")
+        command = (powershell_path(), "-NoProfile", "-NonInteractive", "-Command")
         text = _run((*command, _POWERSHELL_QUERY))
         return parse_windows_cpu(text, platform.machine())
     if sys.platform.startswith("linux"):

@@ -41,6 +41,7 @@ def test_the_grant_screen_lists_what_will_be_read():
     assert "get_os_info" in text
     assert "architecture" in text
     assert "Nothing is sent anywhere" in text
+    assert "modules (size_gb, speed_mhz, memory_type)" in text
 
 
 def test_revoking_removes_permission():
