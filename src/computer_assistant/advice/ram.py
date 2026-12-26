@@ -1,0 +1,85 @@
+"""RAM advice from fixed rules. The AI will explain it, but never decides it.
+
+One reading shows how busy the memory is now, not how it usually is, so the
+wording never goes further than that.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Any
+
+BUSY_PERCENT = 70.0
+TIGHT_PERCENT = 85.0
+
+
+class Pressure(StrEnum):
+    UNKNOWN = "unknown"
+    COMFORTABLE = "comfortable"
+    BUSY = "busy"
+    TIGHT = "tight"
+
+
+class Upgrade(StrEnum):
+    UNKNOWN = "unknown"
+    ADD_MODULE = "add_module"
+    REPLACE_MODULES = "replace_modules"
+    AT_MAXIMUM = "at_maximum"
+
+
+@dataclass(frozen=True)
+class RamAdvice:
+    pressure: Pressure
+    upgrade: Upgrade
+    lines: tuple[str, ...]
+
+
+def _pressure(memory: Mapping[str, Any]) -> tuple[Pressure, str]:
+    used = memory.get("used_percent")
+    if used is None:
+        return Pressure.UNKNOWN, "I could not read how much memory is in use."
+    now = f"Memory in use right now: {used}%."
+    if used >= TIGHT_PERCENT:
+        return Pressure.TIGHT, f"{now} That is very high."
+    if used >= BUSY_PERCENT:
+        return Pressure.BUSY, f"{now} That is fairly busy."
+    return Pressure.COMFORTABLE, f"{now} There is room to spare."
+
+
+def _upgrade(slots: Mapping[str, Any]) -> tuple[Upgrade, str]:
+    total = slots.get("slots_total")
+    used = slots.get("slots_used")
+    installed = slots.get("modules_total_gb")
+    maximum = slots.get("reported_max_gb")
+    if total is None or used is None or installed is None or maximum is None:
+        return Upgrade.UNKNOWN, "I could not tell whether this computer can take more."
+    if installed >= maximum:
+        return Upgrade.AT_MAXIMUM, (
+            f"The firmware reports a maximum of {maximum} GB, which is already installed."
+        )
+    limit = f"The firmware reports a maximum of {maximum} GB ({installed} GB now)."
+    if used < total:
+        return Upgrade.ADD_MODULE, f"Free slots: {total - used} of {total}. {limit}"
+    return Upgrade.REPLACE_MODULES, (
+        f"No slot is free, so modules would have to be replaced. {limit}"
+    )
+
+
+def ram_advice(
+    memory: Mapping[str, Any] | None, slots: Mapping[str, Any] | None
+) -> RamAdvice:
+    """Missing facts give an "unknown" answer, never a guess."""
+    pressure, pressure_line = _pressure(memory or {})
+    upgrade, upgrade_line = _upgrade(slots or {})
+    lines = [pressure_line, upgrade_line]
+    if pressure in (Pressure.BUSY, Pressure.TIGHT):
+        lines.append(
+            "This is a single reading. Check again during your normal work before buying."
+        )
+    elif pressure is Pressure.COMFORTABLE:
+        lines.append("This reading alone gives no reason to buy more.")
+    if upgrade in (Upgrade.ADD_MODULE, Upgrade.REPLACE_MODULES):
+        lines.append(
+            "Confirm the limit and the module type with the computer maker first."
+        )
+    return RamAdvice(pressure, upgrade, tuple(lines))

@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
+from computer_assistant.advice.ram import ram_advice
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
 from computer_assistant.logging_setup import configure_logging
 from computer_assistant.models import Status, ToolResult
@@ -46,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     specs.add_argument(
         "--ai-view", action="store_true", help="also show what an AI may see"
     )
+    commands.add_parser("ram", help="memory advice from fixed rules (no AI involved)")
     return parser
 
 
@@ -111,12 +113,35 @@ def _show(result: ToolResult, ai_view: bool, out: TextIO) -> None:
         )
 
 
+def _executor(store: ConsentStore) -> AuditedExecutor:
+    audit = AuditLog(default_audit_path())
+    audit.prune()
+    return AuditedExecutor(
+        ToolExecutor(build_registry(), default_policy(), store), audit
+    )
+
+
+def _ram(store: ConsentStore, out: TextIO) -> int:
+    if not store.allows(Scope.COMPUTER_DATA):
+        print(_NEED_CONSENT, file=out)
+        return 1
+    executor = _executor(store)
+    memory = executor.execute("get_memory_info")
+    slots = executor.execute("get_memory_slots")
+    # Advice is built from the AI view, so it only uses approved fields.
+    advice = ram_advice(redact_for_ai(memory).data, redact_for_ai(slots).data)
+    for line in advice.lines:
+        print(line, file=out)
+    return 0 if memory.status in (Status.OK, Status.PARTIAL) else 1
+
+
 def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
     if not store.allows(Scope.COMPUTER_DATA):
         print(_NEED_CONSENT, file=out)
         return 1
     audit = AuditLog(default_audit_path())
-    audit.prune()
+    # audit.prune()
+    executor = _executor(store)
     executor = AuditedExecutor(
         ToolExecutor(build_registry(), default_policy(), store), audit
     )
@@ -143,4 +168,6 @@ def main(
     store = ConsentStore(default_consent_path())
     if args.command == "consent":
         return _consent(args.action, store, input_fn, out)
+    if args.command == "ram":
+        return _ram(store, out)
     return _specs(args.ai_view, store, out)
