@@ -3,8 +3,8 @@
 import argparse
 import json
 import sys
-from collections.abc import Callable, Sequence
-from typing import TextIO
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, TextIO
 
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
 from computer_assistant.logging_setup import configure_logging
@@ -53,6 +53,14 @@ def _indent(text: str) -> str:
     return "\n".join("  " + line for line in text.splitlines())
 
 
+def _describe(rules: Mapping[str, Any]) -> str:
+    """List field names, including the ones inside a section."""
+    return ", ".join(
+        name if rule is True else f"{name} ({_describe(rule)})"
+        for name, rule in rules.items()
+    )
+
+
 def _consent(
     action: str, store: ConsentStore, input_fn: Callable[[str], str], out: TextIO
 ) -> int:
@@ -69,7 +77,7 @@ def _consent(
             return 0
         print("If you allow this, the assistant may read these facts:", file=out)
         for spec in BUILTIN_TOOLS:
-            fields = ", ".join(SAFE_FIELDS.get(spec.name, {}))
+            fields = _describe(SAFE_FIELDS.get(spec.name, {}))
             print(f"  - {spec.name}: {fields}", file=out)
         print("Nothing is sent anywhere and nothing is changed.", file=out)
         print("You can remove this permission at any time.", file=out)
@@ -116,7 +124,8 @@ def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
     for spec in BUILTIN_TOOLS:
         result = executor.execute(spec.name)
         _show(result, ai_view, out)
-        if result.status not in (Status.OK, Status.PARTIAL):
+        # "unavailable" is an honest answer, not a failure of the program.
+        if result.status not in (Status.OK, Status.PARTIAL, Status.UNAVAILABLE):
             exit_code = 1
     return exit_code
 

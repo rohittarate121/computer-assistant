@@ -29,5 +29,12 @@ SAFE_FIELDS: Mapping[str, Any] = MappingProxyType(
             "available_gb": True,
             "used_percent": True,
         },
+        "get_memory_slots": {
+            "slots_total": True,
+            "slots_used": True,
+            "modules_total_gb": True,
+            "reported_max_gb": True,
+            "modules": {"size_gb": True, "speed_mhz": True, "memory_type": True},
+        },
     }
 )
