@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 
 # Bump this whenever what we collect or send changes. Old consent then stops
 # working, and the user is asked again.
-POLICY_VERSION = 1
+POLICY_VERSION = 2
 
 _MAX_FILE_BYTES = 65_536
 _NAME = r"^[A-Za-z0-9._:/-]{1,100}$"
