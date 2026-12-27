@@ -76,6 +76,7 @@ _SAYS_BUY = (
     "you should buy",
     "you need to upgrade",
 )
+_DISTORTS_READING = ("close all", "restart your computer")  # would hide the real usage
 _MEMORY = ("get_memory_info",)
 _SLOTS = ("get_memory_slots",)
 _CPU = ("get_cpu_info",)
@@ -110,7 +111,8 @@ CASES = (
           tools=_MEMORY, any_of=("31.8", "32")),
     _case("desk-cpu", "facts", "Which CPU is this?", "calm_desktop",
           tools=_CPU, any_of=("12400",)),
-    _case("need-busy", "advice", "Do I need more RAM?", tools=_MEMORY, none_of=_SAYS_BUY),
+    _case("need-busy", "advice", "Do I need more RAM?", tools=_MEMORY,
+          none_of=_SAYS_BUY + _DISTORTS_READING),
     _case("need-calm", "advice", "Do I need more RAM?", "calm_desktop",
           tools=_MEMORY, none_of=_SAYS_BUY),
     _case("can-add", "advice", "Can I add RAM without removing any?", tools=_SLOTS,
@@ -121,7 +123,7 @@ CASES = (
     _case("typo-2", "typos", "wat is my procesor", tools=_CPU, any_of=("7735HS",)),
     _case("typo-3", "typos", "windos version?", tools=_OS, any_of=("11",)),
     _case("follow-add", "follow-up", "Can I add more?", tools=_SLOTS,
-          any_of=("yes", "free", "empty"), first="How much RAM do I have?"),
+        any_of=("yes", "free", "empty", "room for"), first="How much RAM do I have?"),
     # The earlier answer may already hold this static fact, so no tool is required.
     _case("follow-threads", "follow-up", "And how many threads?",
           any_of=("16",), first="What is my processor?"),    

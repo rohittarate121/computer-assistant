@@ -1,5 +1,6 @@
 import pytest
 
+from computer_assistant.advice.ram import ram_advice
 from computer_assistant.grounding import claims_an_action, unverified_figures
 
 FACTS = [
@@ -67,3 +68,15 @@ def test_a_claim_of_action_is_found(answer):
 )
 def test_ordinary_sentences_are_not_claims(answer):
     assert not claims_an_action(answer)
+
+
+def test_every_figure_the_rules_work_out_is_accepted():
+    memory = {"total_gb": 15.3, "available_gb": 1.4, "used_percent": 90.8}
+    slots = {
+        "slots_total": 2,
+        "slots_used": 1,
+        "modules_total_gb": 16.0,
+        "reported_max_gb": 64.0,
+    }
+    answer = "13.9 GB of 15.3 GB is used (90.8%). 16 GB now, 48 GB more, 64 GB at most."
+    assert unverified_figures(answer, [], ram_advice(memory, slots).lines) == ()

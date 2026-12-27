@@ -55,7 +55,8 @@ def _pressure(memory: Mapping[str, Any]) -> tuple[Pressure, str]:
     now = f"Memory in use right now: {used}%."
     total, available = memory.get("total_gb"), memory.get("available_gb")
     if total is not None and available is not None:
-        now = f"{now[:-1]} (about {round(total - available, 1)} of {total} GB)."
+        # "GB" follows both numbers, so the figure check can read each one.
+        now = f"{now[:-1]} ({round(total - available, 1)} GB used of {total} GB)."
     if used >= TIGHT_PERCENT:
         return Pressure.TIGHT, f"{now} That is very high."
     if used >= BUSY_PERCENT:
@@ -95,8 +96,8 @@ def ram_advice(
     lines = [_VERDICTS[pressure], pressure_line, upgrade_line]
     if pressure in (Pressure.BUSY, Pressure.TIGHT):
         lines.append(
-            "This is a single reading. Check again later with your usual programs open. "
-            "Closing them or restarting first would hide your real usage."
+            "This is a single reading. Check again later while you work as usual, "
+            "with your normal programs open."
         )
     if upgrade in (Upgrade.ADD_MODULE, Upgrade.REPLACE_MODULES):
         lines.append(
