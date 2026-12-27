@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from computer_assistant.advice.ram import ram_advice
+from computer_assistant.grounding import unverified_figures
 from computer_assistant.llm.base import LLMError, LLMProvider, Message, Role, ToolOffer
 from computer_assistant.models import ToolResult
 from computer_assistant.security.redaction import AiView, redact_for_ai
@@ -39,6 +40,7 @@ class Answer:
     evidence: tuple[str, ...] = ()  # one "tool: status" line per tool that was tried
     error: str | None = None  # why the model failed, in our own words
     rule_check: tuple[str, ...] = ()  # the RAM verdict worked out by code
+    unverified: tuple[str, ...] = ()  # figures in the text that no fact supports
 
 
 def ask(
@@ -60,14 +62,19 @@ def ask(
     ]
     evidence: dict[str, None] = {}  # a set that keeps its order
     rule_check: tuple[str, ...] = ()
+    facts: list[object] = []  # the data the model was really given
 
     def read(name: str) -> AiView:
         view = redact_for_ai(executor.execute(name))
         evidence[f"{name}: {view.status.value}"] = None
+        facts.append(view.data)
         return view
 
     def done(text: str, error: str | None = None) -> Answer:
-        return Answer(text, tuple(evidence), error, rule_check)
+        unverified: tuple[str, ...] = ()
+        if error is None:
+            unverified = unverified_figures(text, facts, (question, *rule_check))
+        return Answer(text, tuple(evidence), error, rule_check, unverified)
 
     try:
         while budget.start_round():

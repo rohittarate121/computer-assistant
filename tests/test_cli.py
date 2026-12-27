@@ -217,3 +217,12 @@ def test_commands_are_never_sent_to_the_model(monkeypatch):
     assert "get_memory_info" in text
     assert "Unknown command" in text
     assert "too long" in text
+
+
+def test_an_unsupported_figure_gets_a_warning(monkeypatch):
+    monkeypatch.setattr(
+        cli, "OllamaLLM", lambda model: FakeLLM([Reply(text="100% full")])
+    )
+    run("consent", "grant")
+    text = run("ask", "hi")[1]
+    assert "WARNING: not found in your computer's facts: 100%" in text
