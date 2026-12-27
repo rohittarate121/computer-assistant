@@ -1,0 +1,43 @@
+import pytest
+
+from computer_assistant.grounding import unverified_figures
+
+FACTS = [
+    {"total_gb": 15.3, "available_gb": 1.3, "used_percent": 89.6},
+    {"modules_total_gb": 16.0, "modules": [{"size_gb": 16.0, "speed_mhz": 4800}]},
+]
+
+
+def test_invented_figures_are_found():
+    answer = "Available RAM: 0.0 GB. Usage: 100% (Full)."
+    assert unverified_figures(answer, FACTS) == ("0.0 GB", "100%")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "15.3 GB total, 1.3 GB free, 89.6% used",
+        "about 15 GB and 90% used",
+        "**89.6%** of 16GB at 4800 MHz",
+        "Your CPU has 8 cores and uses DDR5.",
+    ],
+)
+def test_real_and_rounded_figures_pass(answer):
+    assert unverified_figures(answer, FACTS) == ()
+
+
+def test_a_number_must_have_the_right_unit():
+    assert unverified_figures("89.6 GB", FACTS) == ("89.6 GB",)
+
+
+def test_figures_from_the_question_or_rules_are_allowed():
+    texts = ["Should I add 8 GB?", "The maximum is 64.0 GB."]
+    assert unverified_figures("Adding 8 GB is within 64 GB.", [], texts) == ()
+
+
+def test_each_unknown_figure_is_listed_once():
+    assert unverified_figures("32 GB, then 32 GB again", FACTS) == ("32 GB",)
+
+
+def test_missing_data_is_not_a_problem():
+    assert unverified_figures("no figures", [None, {}]) == ()

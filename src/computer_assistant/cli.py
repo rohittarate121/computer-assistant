@@ -189,6 +189,9 @@ def _print_answer(answer: Answer, out: TextIO) -> None:
             print(f"  {line}", file=out)
         print("\nAI explanation (it can be wrong):", file=out)
     print(_printable(answer.text), file=out)
+    if answer.unverified:
+        figures = ", ".join(answer.unverified)
+        print(f"\nWARNING: not found in your computer's facts: {figures}", file=out)
     if answer.error:
         print(f"Reason: {answer.error}", file=out)
     print(f"Evidence: {'; '.join(answer.evidence) or 'no tools were used'}", file=out)

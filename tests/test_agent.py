@@ -109,3 +109,9 @@ def test_earlier_messages_go_before_the_new_question():
     earlier = (Message(role=Role.USER, text="before"),)
     _, llm, _ = run([Reply(text="ok")], history=earlier)
     assert [m.text for m in llm.requests[0][0][1:]] == ["before", "Do I need more RAM?"]
+
+
+def test_an_invented_figure_is_flagged():
+    replies = [wants("get_memory_info"), Reply(text="16.0 GB total, 100% used")]
+    answer, _, _ = run(replies)
+    assert answer.unverified == ("100%",)
