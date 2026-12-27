@@ -9,6 +9,12 @@ from collections.abc import Iterable, Mapping
 
 _FIGURE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(GB|GiB|MHz|%)", re.IGNORECASE)
 _KEY_UNITS = {"_gb": "gb", "_percent": "%", "_mhz": "mhz"}
+# "I will restart", "I have deleted". "I will not" and "I cannot" do not match.
+_ACTION_CLAIM = re.compile(
+    r"\bI(?: will|'ll| am|'m| have|'ve)(?: now)?(?: going to)? "
+    r"(?:clos|delet|restart|shut|remov|install|uninstall|clear|clean|chang|stop|kill)",
+    re.IGNORECASE,
+)
 
 
 def _unit(text: str) -> str:
@@ -57,3 +63,8 @@ def unverified_figures(
         )
     }
     return tuple(unknown)
+
+
+def claims_an_action(answer: str) -> bool:
+    """True if the text says the assistant acts on the computer, which it never does."""
+    return _ACTION_CLAIM.search(answer.replace("\u2019", "'")) is not None

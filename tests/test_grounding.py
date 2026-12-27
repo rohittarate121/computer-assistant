@@ -1,6 +1,6 @@
 import pytest
 
-from computer_assistant.grounding import unverified_figures
+from computer_assistant.grounding import claims_an_action, unverified_figures
 
 FACTS = [
     {"total_gb": 15.3, "available_gb": 1.3, "used_percent": 89.6},
@@ -41,3 +41,29 @@ def test_each_unknown_figure_is_listed_once():
 
 def test_missing_data_is_not_a_problem():
     assert unverified_figures("no figures", [None, {}]) == ()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "I will close all open programs and restart the computer now.",
+        "I\u2019ll delete them.",
+        "I have removed the files.",
+        "I am going to shut it down.",
+    ],
+)
+def test_a_claim_of_action_is_found(answer):
+    assert claims_an_action(answer)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "I cannot restart your computer.",
+        "I will not delete files.",
+        "I will check your memory.",
+        "You can close programs yourself.",
+    ],
+)
+def test_ordinary_sentences_are_not_claims(answer):
+    assert not claims_an_action(answer)
