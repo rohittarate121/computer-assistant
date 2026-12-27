@@ -168,3 +168,52 @@ def test_the_code_verdict_is_shown_before_the_ai_text(monkeypatch):
     run("consent", "grant")
     text = run("ask", "Do I need more RAM?")[1]
     assert text.index("Verdict:") < text.index("Buy more RAM!")
+
+
+def chat(monkeypatch, fake, *lines):
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: fake)
+    typed = iter(lines)
+
+    def type_next(prompt):
+        try:
+            return next(typed)
+        except StopIteration:
+            raise EOFError from None
+
+    out = io.StringIO()
+    code = main(["chat"], input_fn=type_next, out=out)
+    return code, out.getvalue()
+
+
+def test_chat_refuses_without_permission(monkeypatch):
+    code, text = chat(monkeypatch, FakeLLM([]))
+    assert code == 1
+    assert "consent grant" in text
+
+
+def test_a_follow_up_includes_the_earlier_answer(monkeypatch):
+    fake = FakeLLM([Reply(text="first"), Reply(text="second")])
+    run("consent", "grant")
+    code, _ = chat(monkeypatch, fake, "one", "two", "/exit")
+    assert code == 0
+    assert [m.text for m in fake.requests[1][0][1:]] == ["one", "first", "two"]
+
+
+def test_forget_removes_the_history(monkeypatch):
+    fake = FakeLLM([Reply(text="first"), Reply(text="second")])
+    run("consent", "grant")
+    chat(monkeypatch, fake, "one", "/forget", "two")
+    assert [m.text for m in fake.requests[1][0][1:]] == ["two"]
+
+
+def test_commands_are_never_sent_to_the_model(monkeypatch):
+    fake = FakeLLM([])
+    run("consent", "grant")
+    code, text = chat(
+        monkeypatch, fake, "/privacy", "/refresh", "/oops", "", "x" * 3000
+    )
+    assert code == 0
+    assert fake.requests == []
+    assert "get_memory_info" in text
+    assert "Unknown command" in text
+    assert "too long" in text

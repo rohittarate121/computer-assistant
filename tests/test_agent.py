@@ -1,7 +1,7 @@
 import json
 
 from computer_assistant.agent import GAVE_UP, MODEL_FAILED, MODEL_NOTE, NO_CLOUD, ask
-from computer_assistant.llm.base import Reply, Role, ToolCall, ToolOffer
+from computer_assistant.llm.base import Message, Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
 from computer_assistant.models import DataKind, Status, ToolResult
 from computer_assistant.tools.limits import QuestionBudget
@@ -103,3 +103,9 @@ def test_other_questions_get_no_ram_verdict():
     answer, _, executor = run([wants("get_os_info"), Reply(text="Windows")])
     assert answer.rule_check == ()
     assert executor.calls == [("get_os_info", None)]
+
+
+def test_earlier_messages_go_before_the_new_question():
+    earlier = (Message(role=Role.USER, text="before"),)
+    _, llm, _ = run([Reply(text="ok")], history=earlier)
+    assert [m.text for m in llm.requests[0][0][1:]] == ["before", "Do I need more RAM?"]
