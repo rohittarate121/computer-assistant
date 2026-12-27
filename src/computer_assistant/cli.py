@@ -7,7 +7,10 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
 from computer_assistant.advice.ram import ram_advice
+from computer_assistant.agent import ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
+from computer_assistant.llm.base import Reply, Role, ToolCall, ToolOffer
+from computer_assistant.llm.fake import FakeLLM
 from computer_assistant.logging_setup import configure_logging
 from computer_assistant.models import Status, ToolResult
 from computer_assistant.paths import ensure_app_dir
@@ -48,6 +51,7 @@ def _parser() -> argparse.ArgumentParser:
         "--ai-view", action="store_true", help="also show what an AI may see"
     )
     commands.add_parser("ram", help="memory advice from fixed rules (no AI involved)")
+    commands.add_parser("demo", help="watch the agent loop with a pretend AI model")
     return parser
 
 
@@ -135,6 +139,35 @@ def _ram(store: ConsentStore, out: TextIO) -> int:
     return 0 if memory.status in (Status.OK, Status.PARTIAL) else 1
 
 
+def _demo(store: ConsentStore, out: TextIO) -> int:
+    """Show the agent loop with a pretend model and the real tools."""
+    if not store.allows(Scope.COMPUTER_DATA):
+        print(_NEED_CONSENT, file=out)
+        return 1
+    names = ("get_memory_info", "get_memory_slots", "delete_files")
+    llm = FakeLLM(
+        [
+            Reply(tool_calls=tuple(ToolCall(name=name) for name in names)),
+            Reply(text="(Pretend answer. A real model would explain the facts here.)"),
+        ]
+    )
+    offers = tuple(
+        ToolOffer(name=s.name, description=s.description) for s in BUILTIN_TOOLS
+    )
+    question = "Do I need more RAM?"
+    answer = ask(question, llm, _executor(store), offers)
+    print(f"Question: {question}", file=out)
+    print(f"1. The model was offered: {', '.join(o.name for o in offers)}", file=out)
+    print(f"2. The pretend model asked for: {', '.join(names)}", file=out)
+    print("3. The model was given:", file=out)
+    for message in llm.requests[-1][0]:
+        if message.role is Role.TOOL:
+            print(f"  [{message.tool_name}] {message.text}", file=out)
+    print(f"4. Answer: {answer.text}", file=out)
+    print(f"Evidence: {'; '.join(answer.evidence)}", file=out)
+    return 0
+
+
 def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
     if not store.allows(Scope.COMPUTER_DATA):
         print(_NEED_CONSENT, file=out)
@@ -169,4 +202,6 @@ def main(
         return _consent(args.action, store, input_fn, out)
     if args.command == "ram":
         return _ram(store, out)
+    if args.command == "demo":
+        return _demo(store, out)
     return _specs(args.ai_view, store, out)

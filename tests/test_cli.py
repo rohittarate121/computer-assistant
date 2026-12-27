@@ -102,6 +102,7 @@ def test_a_missing_or_unknown_command_is_a_usage_error(capsys):
         assert stopped.value.code == 2
     assert "usage" in capsys.readouterr().err.lower()
 
+
 def test_ram_refuses_without_permission():
     code, text = run("ram")
     assert code == 1
@@ -114,3 +115,18 @@ def test_ram_gives_advice():
     code, text = run("ram")
     assert code == 0
     assert "Memory in use right now" in text
+
+
+def test_demo_refuses_without_permission():
+    code, text = run("demo")
+    assert code == 1
+    assert "consent grant" in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_demo_shows_each_step_and_blocks_an_unknown_tool():
+    run("consent", "grant")
+    code, text = run("demo")
+    assert code == 0
+    assert "get_memory_info: ok" in text
+    assert "delete_files: blocked" in text
