@@ -172,6 +172,11 @@ def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
     print(_printable(answer.text), file=out)
     if answer.error:
         print(f"Reason: {answer.error}", file=out)
+    if answer.rule_check:
+        print("\nRule check (worked out by code, not by the AI):", file=out)
+        for line in answer.rule_check:
+            print(f"  {line}", file=out)
+
     print(f"Evidence: {'; '.join(answer.evidence) or 'no tools were used'}", file=out)
     return 1 if answer.error else 0
 

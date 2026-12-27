@@ -1,6 +1,6 @@
 import json
 
-from computer_assistant.agent import GAVE_UP, MODEL_FAILED, NO_CLOUD, ask
+from computer_assistant.agent import GAVE_UP, MODEL_FAILED, MODEL_NOTE, NO_CLOUD, ask
 from computer_assistant.llm.base import Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
 from computer_assistant.models import DataKind, Status, ToolResult
@@ -48,8 +48,8 @@ def test_an_answer_without_tools():
 def test_a_tool_is_run_and_its_result_goes_back_to_the_model():
     answer, llm, executor = run([wants("get_memory_info"), Reply(text="16 GB")])
     assert answer.text == "16 GB"
-    assert answer.evidence == ("get_memory_info: ok",)
-    assert executor.calls == [("get_memory_info", None)]
+    assert answer.evidence[0] == "get_memory_info: ok"
+    assert executor.calls == [("get_memory_info", None), ("get_memory_slots", None)]
     assert json.loads(tool_texts(llm)[0])["data"] == {"total_gb": 16.0}
 
 
@@ -61,7 +61,7 @@ def test_unapproved_fields_never_reach_the_model():
 def test_calls_above_the_limit_are_skipped():
     replies = [wants(*["get_memory_info"] * 4), Reply(text="ok")]
     answer, llm, executor = run(replies)
-    assert len(executor.calls) == 3
+    assert len(executor.calls) == 4  # three for the model, one for the rule check
     assert answer.evidence[-1] == "get_memory_info: skipped"
     assert "limit" in tool_texts(llm)[-1]
 
@@ -77,13 +77,13 @@ def test_a_model_that_never_stops_calling_tools_is_stopped():
     budget = QuestionBudget(max_rounds=2)
     answer, _, executor = run([wants("get_memory_info")] * 3, budget=budget)
     assert answer.text == GAVE_UP
-    assert len(executor.calls) == 2
+    assert len(executor.calls) == 3  # two for the model, one for the rule check
 
 
 def test_a_model_failure_is_reported_honestly():
     answer, _, _ = run([wants("get_memory_info")])
     assert answer.text == MODEL_FAILED
-    assert answer.evidence == ("get_memory_info: ok",)
+    assert answer.evidence[0] == "get_memory_info: ok"
 
 
 def test_nothing_is_sent_to_a_cloud_model():
@@ -91,3 +91,15 @@ def test_nothing_is_sent_to_a_cloud_model():
     llm.is_local = False
     assert ask("hi", llm, StubExecutor(), OFFERS).text == NO_CLOUD
     assert llm.requests == []
+
+
+def test_a_memory_question_gets_a_verdict_from_code():
+    answer, llm, _ = run([wants("get_memory_info"), Reply(text="Buy more RAM!")])
+    assert answer.rule_check[-1] == MODEL_NOTE
+    assert json.loads(tool_texts(llm)[0])["rule_check"] == list(answer.rule_check)
+
+
+def test_other_questions_get_no_ram_verdict():
+    answer, _, executor = run([wants("get_os_info"), Reply(text="Windows")])
+    assert answer.rule_check == ()
+    assert executor.calls == [("get_os_info", None)]
