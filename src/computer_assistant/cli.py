@@ -73,6 +73,8 @@ def _parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser(
         "eval", help="score a local model on fixed questions"
     )
+    evaluate.add_argument("--show-all", action="store_true", help="print passing answers too")
+        
     evaluate.add_argument(
         "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
     )
@@ -276,7 +278,7 @@ def _chat(
             return 0
 
 
-def _eval(model: str, category: str | None, out: TextIO) -> int:
+def _eval(model: str, category: str | None, show_all: bool, out: TextIO) -> int:
     """Run the fixed questions against made-up computers and print a score."""
     cases = [case for case in CASES if category in (None, case.category)]
     try:
@@ -293,6 +295,8 @@ def _eval(model: str, category: str | None, out: TextIO) -> int:
         print(f"{'FAIL' if failures else 'pass'}  {case.id}", file=out, flush=True)
         if failures:
             print(f"      {'; '.join(failures)}", file=out)
+        if failures or show_all:
+            print(f"      Question: {case.question}", file=out)
             print(_indent(_indent(_printable(answer.text))), file=out)
         if answer.error:
             print("Stopped, because the model is not answering.", file=out)
@@ -364,7 +368,7 @@ def main(
     if args.command == "chat":
         return _chat(args.model, store, input_fn, out)
     if args.command == "eval":
-        return _eval(args.model, args.category, out)
+        return _eval(args.model, args.category, args.show_all, out)
     if args.command == "demo":
         return _demo(store, out)
     return _specs(args.ai_view, store, out)

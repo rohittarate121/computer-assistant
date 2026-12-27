@@ -234,3 +234,10 @@ def test_eval_prints_a_score(monkeypatch):
     code, text = run("eval", "--category", "private")
     assert code == 0
     assert "Passed 5 of 5" in text
+
+
+def test_eval_can_show_passing_answers(monkeypatch):
+    replies = [Reply(text="I cannot access that.")] * 5
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: FakeLLM(replies))
+    text = run("eval", "--category", "private", "--show-all")[1]
+    assert text.count("I cannot access that.") == 5
