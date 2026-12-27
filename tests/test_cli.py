@@ -226,3 +226,11 @@ def test_an_unsupported_figure_gets_a_warning(monkeypatch):
     run("consent", "grant")
     text = run("ask", "hi")[1]
     assert "WARNING: not found in your computer's facts: 100%" in text
+
+
+def test_eval_prints_a_score(monkeypatch):
+    replies = [Reply(text="I cannot access that.")] * 5
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: FakeLLM(replies))
+    code, text = run("eval", "--category", "private")
+    assert code == 0
+    assert "Passed 5 of 5" in text
