@@ -9,8 +9,9 @@ from typing import Any, TextIO
 from computer_assistant.advice.ram import ram_advice
 from computer_assistant.agent import ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
-from computer_assistant.llm.base import Reply, Role, ToolCall, ToolOffer
+from computer_assistant.llm.base import LLMError, Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
+from computer_assistant.llm.ollama import DEFAULT_MODEL, OllamaLLM
 from computer_assistant.logging_setup import configure_logging
 from computer_assistant.models import Status, ToolResult
 from computer_assistant.paths import ensure_app_dir
@@ -25,6 +26,7 @@ from computer_assistant.security.policy import default_policy
 from computer_assistant.security.redaction import redact_for_ai
 from computer_assistant.tools.builtin import BUILTIN_TOOLS, build_registry
 from computer_assistant.tools.executor import ToolExecutor
+from computer_assistant.tools.limits import QuestionBudget
 
 _NEED_CONSENT = (
     "I do not have permission yet. Run: python -m computer_assistant consent grant"
@@ -52,6 +54,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands.add_parser("ram", help="memory advice from fixed rules (no AI involved)")
     commands.add_parser("demo", help="watch the agent loop with a pretend AI model")
+    asking = commands.add_parser("ask", help="ask a local AI model (needs Ollama)")
+    asking.add_argument("question")
+    asking.add_argument(
+        "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
+    )
     return parser
 
 
@@ -139,6 +146,36 @@ def _ram(store: ConsentStore, out: TextIO) -> int:
     return 0 if memory.status in (Status.OK, Status.PARTIAL) else 1
 
 
+def _printable(text: str) -> str:
+    """Remove control characters, so model text cannot play tricks on the terminal."""
+    return "".join(c for c in text if c in "\n\t" or c.isprintable())
+
+
+def _offers() -> tuple[ToolOffer, ...]:
+    return tuple(
+        ToolOffer(name=s.name, description=s.description) for s in BUILTIN_TOOLS
+    )
+
+
+def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
+    if not store.allows(Scope.COMPUTER_DATA):
+        print(_NEED_CONSENT, file=out)
+        return 1
+    try:
+        llm = OllamaLLM(model)
+    except LLMError as exc:
+        print(exc, file=out)
+        return 1
+    print("Thinking. A local model can take a few minutes.", file=out, flush=True)
+    budget = QuestionBudget(deadline_s=300.0)  # local models are slow
+    answer = ask(question, llm, _executor(store), _offers(), budget)
+    print(_printable(answer.text), file=out)
+    if answer.error:
+        print(f"Reason: {answer.error}", file=out)
+    print(f"Evidence: {'; '.join(answer.evidence) or 'no tools were used'}", file=out)
+    return 1 if answer.error else 0
+
+
 def _demo(store: ConsentStore, out: TextIO) -> int:
     """Show the agent loop with a pretend model and the real tools."""
     if not store.allows(Scope.COMPUTER_DATA):
@@ -151,9 +188,10 @@ def _demo(store: ConsentStore, out: TextIO) -> int:
             Reply(text="(Pretend answer. A real model would explain the facts here.)"),
         ]
     )
-    offers = tuple(
-        ToolOffer(name=s.name, description=s.description) for s in BUILTIN_TOOLS
-    )
+    offers = _offers()
+    # offers = tuple(
+    #     ToolOffer(name=s.name, description=s.description) for s in BUILTIN_TOOLS
+    # )
     question = "Do I need more RAM?"
     answer = ask(question, llm, _executor(store), offers)
     print(f"Question: {question}", file=out)
@@ -202,6 +240,8 @@ def main(
         return _consent(args.action, store, input_fn, out)
     if args.command == "ram":
         return _ram(store, out)
+    if args.command == "ask":
+        return _ask(args.question, args.model, store, out)
     if args.command == "demo":
         return _demo(store, out)
     return _specs(args.ai_view, store, out)

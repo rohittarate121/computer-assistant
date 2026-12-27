@@ -4,7 +4,10 @@ import sys
 
 import pytest
 
+from computer_assistant import cli
 from computer_assistant.cli import main
+from computer_assistant.llm.base import Reply
+from computer_assistant.llm.fake import FakeLLM
 
 SUPPORTED = sys.platform == "win32" or sys.platform.startswith("linux")
 
@@ -130,3 +133,28 @@ def test_demo_shows_each_step_and_blocks_an_unknown_tool():
     assert code == 0
     assert "get_memory_info: ok" in text
     assert "delete_files: blocked" in text
+
+
+def test_ask_refuses_without_permission():
+    code, text = run("ask", "hi")
+    assert code == 1
+    assert "consent grant" in text
+
+
+def test_ask_prints_the_answer_without_control_characters(monkeypatch):
+    fake = FakeLLM([Reply(text="Hello\x1b[2J there")])
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: fake)
+    run("consent", "grant")
+    code, text = run("ask", "hi")
+    assert code == 0
+    assert "Hello[2J there" in text
+    assert "\x1b" not in text
+    assert "no tools were used" in text
+
+
+def test_ask_explains_a_model_failure(monkeypatch):
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: FakeLLM([]))
+    run("consent", "grant")
+    code, text = run("ask", "hi")
+    assert code == 1
+    assert "Reason:" in text
