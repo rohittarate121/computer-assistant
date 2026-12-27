@@ -6,7 +6,7 @@ import pytest
 
 from computer_assistant import cli
 from computer_assistant.cli import main
-from computer_assistant.llm.base import Reply
+from computer_assistant.llm.base import Reply, ToolCall
 from computer_assistant.llm.fake import FakeLLM
 
 SUPPORTED = sys.platform == "win32" or sys.platform.startswith("linux")
@@ -158,3 +158,13 @@ def test_ask_explains_a_model_failure(monkeypatch):
     code, text = run("ask", "hi")
     assert code == 1
     assert "Reason:" in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_the_code_verdict_is_shown_before_the_ai_text(monkeypatch):
+    call = Reply(tool_calls=(ToolCall(name="get_memory_info"),))
+    fake = FakeLLM([call, Reply(text="Buy more RAM!")])
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: fake)
+    run("consent", "grant")
+    text = run("ask", "Do I need more RAM?")[1]
+    assert text.index("Verdict:") < text.index("Buy more RAM!")

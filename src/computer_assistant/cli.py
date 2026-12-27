@@ -169,14 +169,14 @@ def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
     print("Thinking. A local model can take a few minutes.", file=out, flush=True)
     budget = QuestionBudget(deadline_s=300.0)  # local models are slow
     answer = ask(question, llm, _executor(store), _offers(), budget)
+    if answer.rule_check:
+        print("\nRule check (worked out by code, this decides):", file=out)
+        for line in answer.rule_check:
+            print(f"  {line}", file=out)
+        print("\nAI explanation (it can be wrong):", file=out)
     print(_printable(answer.text), file=out)
     if answer.error:
         print(f"Reason: {answer.error}", file=out)
-    if answer.rule_check:
-        print("\nRule check (worked out by code, not by the AI):", file=out)
-        for line in answer.rule_check:
-            print(f"  {line}", file=out)
-
     print(f"Evidence: {'; '.join(answer.evidence) or 'no tools were used'}", file=out)
     return 1 if answer.error else 0
 

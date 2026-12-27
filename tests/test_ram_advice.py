@@ -65,3 +65,8 @@ def test_slot_advice_still_works_without_a_usage_reading():
     advice = ram_advice(None, SLOTS)
     assert advice.pressure is Pressure.UNKNOWN
     assert advice.upgrade is Upgrade.ADD_MODULE
+
+
+def test_the_verdict_comes_first_and_high_usage_proves_nothing():
+    lines = ram_advice({"used_percent": 99.0}, SLOTS).lines
+    assert lines[0].startswith("Verdict: NOT PROVEN")

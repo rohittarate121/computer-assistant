@@ -27,6 +27,20 @@ class Upgrade(StrEnum):
     AT_MAXIMUM = "at_maximum"
 
 
+_VERDICTS = {
+    Pressure.TIGHT: (
+        "Verdict: NOT PROVEN that you need more RAM. It is very full now, "
+        "but one reading is not enough."
+    ),
+    Pressure.BUSY: (
+        "Verdict: NOT PROVEN that you need more RAM. It is fairly busy now, "
+        "but one reading is not enough."
+    ),
+    Pressure.COMFORTABLE: "Verdict: this reading gives no reason to buy more RAM.",
+    Pressure.UNKNOWN: "Verdict: I CANNOT TELL, because memory usage is missing.",
+}
+
+
 @dataclass(frozen=True)
 class RamAdvice:
     pressure: Pressure
@@ -71,14 +85,12 @@ def ram_advice(
     """Missing facts give an "unknown" answer, never a guess."""
     pressure, pressure_line = _pressure(memory or {})
     upgrade, upgrade_line = _upgrade(slots or {})
-    lines = [pressure_line, upgrade_line]
+    lines = [_VERDICTS[pressure], pressure_line, upgrade_line]
     if pressure in (Pressure.BUSY, Pressure.TIGHT):
         lines.append(
             "This is a single reading. Check again later with your usual programs open. "
             "Closing them or restarting first would hide your real usage."
         )
-    elif pressure is Pressure.COMFORTABLE:
-        lines.append("This reading alone gives no reason to buy more.")
     if upgrade in (Upgrade.ADD_MODULE, Upgrade.REPLACE_MODULES):
         lines.append(
             "Confirm the limit and the module type with the computer maker first."
