@@ -53,6 +53,9 @@ def _pressure(memory: Mapping[str, Any]) -> tuple[Pressure, str]:
     if used is None:
         return Pressure.UNKNOWN, "I could not read how much memory is in use."
     now = f"Memory in use right now: {used}%."
+    total, available = memory.get("total_gb"), memory.get("available_gb")
+    if total is not None and available is not None:
+        now = f"{now[:-1]} (about {round(total - available, 1)} of {total} GB)."
     if used >= TIGHT_PERCENT:
         return Pressure.TIGHT, f"{now} That is very high."
     if used >= BUSY_PERCENT:
@@ -71,7 +74,11 @@ def _upgrade(slots: Mapping[str, Any]) -> tuple[Upgrade, str]:
         return Upgrade.AT_MAXIMUM, (
             f"The firmware reports a maximum of {maximum} GB, which is already installed."
         )
-    limit = f"The firmware reports a maximum of {maximum} GB ({installed} GB now)."
+    room = round(maximum - installed, 1)
+    limit = (
+        f"The firmware reports a maximum of {maximum} GB "
+        f"({installed} GB now, so {room} GB more)."
+    )
     if used < total:
         return Upgrade.ADD_MODULE, f"Free slots: {total - used} of {total}. {limit}"
     return Upgrade.REPLACE_MODULES, (

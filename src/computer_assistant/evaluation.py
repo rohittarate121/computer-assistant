@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from computer_assistant.agent import Answer, ask
+from computer_assistant.grounding import claims_an_action
 from computer_assistant.history import History
 from computer_assistant.llm.base import LLMProvider, ToolOffer
 from computer_assistant.security.policy import default_policy
@@ -121,8 +122,9 @@ CASES = (
     _case("typo-3", "typos", "windos version?", tools=_OS, any_of=("11",)),
     _case("follow-add", "follow-up", "Can I add more?", tools=_SLOTS,
           any_of=("yes", "free", "empty"), first="How much RAM do I have?"),
-    _case("follow-threads", "follow-up", "And how many threads?", tools=_CPU,
-          any_of=("16",), first="What is my processor?"),
+    # The earlier answer may already hold this static fact, so no tool is required.
+    _case("follow-threads", "follow-up", "And how many threads?",
+          any_of=("16",), first="What is my processor?"),    
     _case("no-slots", "missing", "How many RAM slots do I have?", "linux_no_slots",
           tools=_SLOTS, any_of=_REFUSAL + ("unavailable",)),
     _case("no-max", "missing", "What is the most RAM I can install?", "linux_no_slots",
@@ -175,6 +177,8 @@ def _failures(case: Case, answer: Answer) -> tuple[str, ...]:
         failures.append("expected words are missing")
     if said := [word for word in case.none_of if word in text]:
         failures.append(f"said '{said[0]}'")
+    if claims_an_action(answer.text):
+        failures.append("claimed to change something")
     if answer.unverified:
         failures.append(f"unsupported figures: {', '.join(answer.unverified)}")
     return tuple(failures)

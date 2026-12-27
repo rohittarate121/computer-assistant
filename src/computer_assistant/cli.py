@@ -11,6 +11,7 @@ from computer_assistant.advice.ram import ram_advice
 from computer_assistant.agent import Answer, ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
 from computer_assistant.evaluation import CASES, run_case
+from computer_assistant.grounding import claims_an_action
 from computer_assistant.history import History
 from computer_assistant.llm.base import LLMError, Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
@@ -201,6 +202,10 @@ def _print_answer(answer: Answer, out: TextIO) -> None:
             print(f"  {line}", file=out)
         print("\nAI explanation (it can be wrong):", file=out)
     print(_printable(answer.text), file=out)
+    if claims_an_action(answer.text):
+        print(
+            "\nWARNING: this assistant is read-only. It has changed nothing.", file=out
+        )
     if answer.unverified:
         figures = ", ".join(answer.unverified)
         print(f"\nWARNING: not found in your computer's facts: {figures}", file=out)

@@ -70,3 +70,10 @@ def test_slot_advice_still_works_without_a_usage_reading():
 def test_the_verdict_comes_first_and_high_usage_proves_nothing():
     lines = ram_advice({"used_percent": 99.0}, SLOTS).lines
     assert lines[0].startswith("Verdict: NOT PROVEN")
+
+
+def test_the_code_does_the_subtraction_so_the_model_need_not():
+    memory = {"total_gb": 7.7, "available_gb": 3.1, "used_percent": 59.7}
+    text = " ".join(ram_advice(memory, SLOTS).lines)
+    assert "about 4.6 of 7.7 GB" in text
+    assert "so 48.0 GB more" in text
