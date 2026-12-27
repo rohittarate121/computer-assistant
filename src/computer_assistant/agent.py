@@ -47,6 +47,7 @@ def ask(
     executor: Executor,
     tools: tuple[ToolOffer, ...],
     budget: QuestionBudget | None = None,
+    history: tuple[Message, ...] = (),
 ) -> Answer:
     """Answer one question. A budget is used for one question only."""
     if llm.is_local is not True:
@@ -54,6 +55,7 @@ def ask(
     budget = budget if budget is not None else QuestionBudget()
     messages = [
         Message(role=Role.SYSTEM, text=SYSTEM_PROMPT),
+        *history,  # earlier questions and answers
         Message(role=Role.USER, text=question),
     ]
     evidence: dict[str, None] = {}  # a set that keeps its order

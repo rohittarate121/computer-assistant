@@ -7,8 +7,9 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
 from computer_assistant.advice.ram import ram_advice
-from computer_assistant.agent import ask
+from computer_assistant.agent import Answer, ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
+from computer_assistant.history import History
 from computer_assistant.llm.base import LLMError, Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
 from computer_assistant.llm.ollama import DEFAULT_MODEL, OllamaLLM
@@ -26,8 +27,10 @@ from computer_assistant.security.policy import default_policy
 from computer_assistant.security.redaction import redact_for_ai
 from computer_assistant.tools.builtin import BUILTIN_TOOLS, build_registry
 from computer_assistant.tools.executor import ToolExecutor
-from computer_assistant.tools.limits import QuestionBudget
+from computer_assistant.tools.limits import CallLimiter, QuestionBudget
 
+_MAX_QUESTION_CHARS = 2000
+_CHAT_HELP = "Commands: /privacy, /forget, /refresh, /exit"
 _NEED_CONSENT = (
     "I do not have permission yet. Run: python -m computer_assistant consent grant"
 )
@@ -57,6 +60,10 @@ def _parser() -> argparse.ArgumentParser:
     asking = commands.add_parser("ask", help="ask a local AI model (needs Ollama)")
     asking.add_argument("question")
     asking.add_argument(
+        "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
+    )
+    chat = commands.add_parser("chat", help="chat with a local AI model (needs Ollama)")
+    chat.add_argument(
         "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
     )
     return parser
@@ -124,11 +131,13 @@ def _show(result: ToolResult, ai_view: bool, out: TextIO) -> None:
         )
 
 
-def _executor(store: ConsentStore) -> AuditedExecutor:
+def _executor(
+    store: ConsentStore, limiter: CallLimiter | None = None
+) -> AuditedExecutor:
     audit = AuditLog(default_audit_path())
     audit.prune()
     return AuditedExecutor(
-        ToolExecutor(build_registry(), default_policy(), store), audit
+        ToolExecutor(build_registry(), default_policy(), store, limiter), audit
     )
 
 
@@ -169,6 +178,11 @@ def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
     print("Thinking. A local model can take a few minutes.", file=out, flush=True)
     budget = QuestionBudget(deadline_s=300.0)  # local models are slow
     answer = ask(question, llm, _executor(store), _offers(), budget)
+    _print_answer(answer, out)
+    return 1 if answer.error else 0
+
+
+def _print_answer(answer: Answer, out: TextIO) -> None:
     if answer.rule_check:
         print("\nRule check (worked out by code, this decides):", file=out)
         for line in answer.rule_check:
@@ -178,7 +192,68 @@ def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
     if answer.error:
         print(f"Reason: {answer.error}", file=out)
     print(f"Evidence: {'; '.join(answer.evidence) or 'no tools were used'}", file=out)
-    return 1 if answer.error else 0
+
+
+def _privacy(model: str, out: TextIO) -> None:
+    print(f"The model ({model}) runs on this computer through Ollama.", file=out)
+    print("It may be given these facts:", file=out)
+    for spec in BUILTIN_TOOLS:
+        print(f"  - {spec.name}: {_describe(SAFE_FIELDS.get(spec.name, {}))}", file=out)
+    print("The chat is kept in memory only and is gone when you exit.", file=out)
+    print(
+        "The audit log records which tools ran, never your words or the facts.",
+        file=out,
+    )
+
+
+def _chat(
+    model: str, store: ConsentStore, input_fn: Callable[[str], str], out: TextIO
+) -> int:
+    if not store.allows(Scope.COMPUTER_DATA):
+        print(_NEED_CONSENT, file=out)
+        return 1
+    try:
+        llm = OllamaLLM(model)
+    except LLMError as exc:
+        print(exc, file=out)
+        return 1
+    limiter = CallLimiter()
+    executor = _executor(store, limiter)
+    history = History()
+    print(f"Computer Assistant. {_CHAT_HELP}", file=out)
+    while True:
+        try:
+            line = input_fn("\nYou: ").strip()
+            if not line:
+                continue
+            if line == "/exit":
+                return 0
+            if line == "/privacy":
+                _privacy(llm.model, out)
+            elif line == "/forget":
+                history.clear()
+                print("I forgot our chat.", file=out)
+            elif line == "/refresh":
+                limiter.clear()
+                print("I will read the facts again next time.", file=out)
+            elif line.startswith("/"):
+                print(f"Unknown command. {_CHAT_HELP}", file=out)
+            elif len(line) > _MAX_QUESTION_CHARS:
+                print("That question is too long. Please shorten it.", file=out)
+            elif not store.allows(Scope.COMPUTER_DATA):
+                history.clear()  # permission was removed while we were chatting
+                print(_NEED_CONSENT, file=out)
+                return 1
+            else:
+                print("Thinking...", file=out, flush=True)
+                budget = QuestionBudget(deadline_s=300.0)
+                answer = ask(line, llm, executor, _offers(), budget, history.messages())
+                _print_answer(answer, out)
+                if not answer.error:
+                    history.add(line, answer.text)
+        except (EOFError, KeyboardInterrupt):
+            print(file=out)
+            return 0
 
 
 def _demo(store: ConsentStore, out: TextIO) -> int:
@@ -194,9 +269,6 @@ def _demo(store: ConsentStore, out: TextIO) -> int:
         ]
     )
     offers = _offers()
-    # offers = tuple(
-    #     ToolOffer(name=s.name, description=s.description) for s in BUILTIN_TOOLS
-    # )
     question = "Do I need more RAM?"
     answer = ask(question, llm, _executor(store), offers)
     print(f"Question: {question}", file=out)
@@ -215,11 +287,7 @@ def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
     if not store.allows(Scope.COMPUTER_DATA):
         print(_NEED_CONSENT, file=out)
         return 1
-    audit = AuditLog(default_audit_path())
     executor = _executor(store)
-    executor = AuditedExecutor(
-        ToolExecutor(build_registry(), default_policy(), store), audit
-    )
     exit_code = 0
     for spec in BUILTIN_TOOLS:
         result = executor.execute(spec.name)
@@ -247,6 +315,8 @@ def main(
         return _ram(store, out)
     if args.command == "ask":
         return _ask(args.question, args.model, store, out)
+    if args.command == "chat":
+        return _chat(args.model, store, input_fn, out)
     if args.command == "demo":
         return _demo(store, out)
     return _specs(args.ai_view, store, out)
