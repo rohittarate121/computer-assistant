@@ -31,6 +31,7 @@ class Executor(Protocol):
 class Answer:
     text: str
     evidence: tuple[str, ...] = ()  # one "tool: status" line per tool that was tried
+    error: str | None = None  # why the model failed, in our own words
 
 
 def ask(
@@ -72,7 +73,9 @@ def ask(
                 )
         # Out of rounds or time: one last chance to answer, with no tools offered.
         reply = llm.chat(tuple(messages), ())
-    except LLMError:
-        return Answer(MODEL_FAILED, tuple(evidence))
+    # except LLMError:
+    except LLMError as exc:
+        return Answer(MODEL_FAILED, tuple(evidence), str(exc))
+        # return Answer(MODEL_FAILED, tuple(evidence))
     text = GAVE_UP if reply.tool_calls else reply.text
     return Answer(text, tuple(evidence))
