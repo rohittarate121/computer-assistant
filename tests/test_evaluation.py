@@ -1,0 +1,70 @@
+import pytest
+
+from computer_assistant.collectors.cpu_info import CpuInfo
+from computer_assistant.collectors.memory_info import MemoryInfo
+from computer_assistant.collectors.memory_slots import MemorySlots
+from computer_assistant.collectors.os_info import OsInfo
+from computer_assistant.evaluation import CASES, SNAPSHOTS, Case, run_case
+from computer_assistant.llm.base import Reply, ToolCall
+from computer_assistant.llm.fake import FakeLLM
+from computer_assistant.tools.builtin import BUILTIN_TOOLS
+
+MODELS = {
+    "get_os_info": OsInfo,
+    "get_cpu_info": CpuInfo,
+    "get_memory_info": MemoryInfo,
+    "get_memory_slots": MemorySlots,
+}
+
+
+def test_the_cases_are_well_formed():
+    assert 30 <= len(CASES) <= 50
+    assert len({case.id for case in CASES}) == len(CASES)
+    names = {spec.name for spec in BUILTIN_TOOLS}
+    assert all(
+        case.computer in SNAPSHOTS and set(case.tools) <= names for case in CASES
+    )
+
+
+@pytest.mark.parametrize("computer", list(SNAPSHOTS))
+def test_the_made_up_computers_look_like_real_results(computer):
+    for name, data in SNAPSHOTS[computer].items():
+        if data is not None:
+            MODELS[name](**data)
+
+
+CASE = Case("x", "facts", "busy_laptop", "How much free?", tools=("get_memory_info",),
+            any_of=("1.4",), none_of=("you should buy",))  # fmt: skip
+
+
+def answer_with(text, call=True):
+    wants = [Reply(tool_calls=(ToolCall(name="get_memory_info"),))] if call else []
+    return run_case(CASE, FakeLLM([*wants, Reply(text=text)]))[1]
+
+
+def test_a_good_answer_passes():
+    assert answer_with("**1.4** GB is free.") == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "call", "problem"),
+    [
+        ("1.4 GB is free.", False, "did not use"),
+        ("Plenty is free.", True, "expected words"),
+        ("1.4 GB free, you should buy more.", True, "said"),
+        ("1.4 GB free of 99 GB.", True, "unsupported figures"),
+    ],
+)
+def test_each_kind_of_bad_answer_fails(text, call, problem):
+    assert any(problem in failure for failure in answer_with(text, call))
+
+
+def test_a_model_error_is_a_failure():
+    assert run_case(CASE, FakeLLM([]))[1][0].startswith("model error")
+
+
+def test_a_follow_up_case_asks_the_earlier_question_first():
+    case = Case("y", "follow-up", "busy_laptop", "And?", first="Before?")
+    llm = FakeLLM([Reply(text="one"), Reply(text="two")])
+    run_case(case, llm)
+    assert [m.text for m in llm.requests[1][0][1:]] == ["Before?", "one", "And?"]

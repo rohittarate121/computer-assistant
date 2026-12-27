@@ -3,12 +3,14 @@
 import argparse
 import json
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
 from computer_assistant.advice.ram import ram_advice
 from computer_assistant.agent import Answer, ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
+from computer_assistant.evaluation import CASES, run_case
 from computer_assistant.history import History
 from computer_assistant.llm.base import LLMError, Reply, Role, ToolCall, ToolOffer
 from computer_assistant.llm.fake import FakeLLM
@@ -65,6 +67,16 @@ def _parser() -> argparse.ArgumentParser:
     chat = commands.add_parser("chat", help="chat with a local AI model (needs Ollama)")
     chat.add_argument(
         "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
+    )
+
+    evaluate = commands.add_parser(
+        "eval", help="score a local model on fixed questions"
+    )
+    evaluate.add_argument(
+        "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
+    )
+    evaluate.add_argument(
+        "--category", choices=sorted({case.category for case in CASES})
     )
     return parser
 
@@ -259,6 +271,32 @@ def _chat(
             return 0
 
 
+def _eval(model: str, category: str | None, out: TextIO) -> int:
+    """Run the fixed questions against made-up computers and print a score."""
+    cases = [case for case in CASES if category in (None, case.category)]
+    try:
+        llm = OllamaLLM(model)
+    except LLMError as exc:
+        print(exc, file=out)
+        return 1
+    print(f"Model: {model}. {len(cases)} questions.", file=out)
+    passed = 0
+    started = time.monotonic()
+    for case in cases:
+        answer, failures = run_case(case, llm)
+        passed += not failures
+        print(f"{'FAIL' if failures else 'pass'}  {case.id}", file=out, flush=True)
+        if failures:
+            print(f"      {'; '.join(failures)}", file=out)
+            print(_indent(_indent(_printable(answer.text))), file=out)
+        if answer.error:
+            print("Stopped, because the model is not answering.", file=out)
+            return 1
+    minutes = (time.monotonic() - started) / 60
+    print(f"Passed {passed} of {len(cases)} in {minutes:.1f} minutes.", file=out)
+    return 0
+
+
 def _demo(store: ConsentStore, out: TextIO) -> int:
     """Show the agent loop with a pretend model and the real tools."""
     if not store.allows(Scope.COMPUTER_DATA):
@@ -320,6 +358,8 @@ def main(
         return _ask(args.question, args.model, store, out)
     if args.command == "chat":
         return _chat(args.model, store, input_fn, out)
+    if args.command == "eval":
+        return _eval(args.model, args.category, out)
     if args.command == "demo":
         return _demo(store, out)
     return _specs(args.ai_view, store, out)
