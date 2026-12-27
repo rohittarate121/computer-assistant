@@ -140,7 +140,6 @@ def _specs(ai_view: bool, store: ConsentStore, out: TextIO) -> int:
         print(_NEED_CONSENT, file=out)
         return 1
     audit = AuditLog(default_audit_path())
-    # audit.prune()
     executor = _executor(store)
     executor = AuditedExecutor(
         ToolExecutor(build_registry(), default_policy(), store), audit

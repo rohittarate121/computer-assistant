@@ -74,7 +74,8 @@ def ram_advice(
     lines = [pressure_line, upgrade_line]
     if pressure in (Pressure.BUSY, Pressure.TIGHT):
         lines.append(
-            "This is a single reading. Check again during your normal work before buying."
+            "This is a single reading. Check again later with your usual programs open. "
+            "Closing them or restarting first would hide your real usage."
         )
     elif pressure is Pressure.COMFORTABLE:
         lines.append("This reading alone gives no reason to buy more.")

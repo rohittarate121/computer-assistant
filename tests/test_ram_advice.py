@@ -59,3 +59,9 @@ def test_high_usage_warns_that_it_is_one_reading():
 def test_low_usage_does_not_push_an_upgrade():
     text = " ".join(ram_advice({"used_percent": 30.0}, SLOTS).lines)
     assert "no reason to buy" in text
+
+
+def test_slot_advice_still_works_without_a_usage_reading():
+    advice = ram_advice(None, SLOTS)
+    assert advice.pressure is Pressure.UNKNOWN
+    assert advice.upgrade is Upgrade.ADD_MODULE
