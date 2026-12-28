@@ -13,7 +13,7 @@ from typing import Any
 from computer_assistant.llm.base import LLMError, Message, Reply, ToolCall, ToolOffer
 
 BASE_URL = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen3.5:2b-q4_K_M"
+DEFAULT_MODEL = "qwen3.5:4b"
 _TIMEOUT_S = 180.0  # a small computer can be slow, especially the first time
 _MAX_REPLY_BYTES = 1_000_000
 _CONTEXT_TOKENS = 4096  # a larger context needs more RAM
