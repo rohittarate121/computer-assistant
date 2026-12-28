@@ -3,6 +3,7 @@ import sys
 import pytest
 
 from computer_assistant.collectors.cpu_info import CpuInfo
+from computer_assistant.collectors.disk_info import DiskInfo
 from computer_assistant.collectors.memory_info import MemoryInfo
 from computer_assistant.collectors.memory_slots import MemorySlots
 from computer_assistant.collectors.os_info import OsInfo
@@ -53,6 +54,7 @@ def test_gate_2_only_names_fields_the_data_model_has():
     assert set(SAFE_FIELDS["get_cpu_info"]) <= set(CpuInfo.model_fields)
     assert set(SAFE_FIELDS["get_memory_info"]) <= set(MemoryInfo.model_fields)
     assert set(SAFE_FIELDS["get_memory_slots"]) <= set(MemorySlots.model_fields)
+    assert set(SAFE_FIELDS["get_disks"]) <= set(DiskInfo.model_fields)
 
 
 @pytest.mark.skipif(

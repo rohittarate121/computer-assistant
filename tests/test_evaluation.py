@@ -1,6 +1,7 @@
 import pytest
 
 from computer_assistant.collectors.cpu_info import CpuInfo
+from computer_assistant.collectors.disk_info import DiskInfo
 from computer_assistant.collectors.memory_info import MemoryInfo
 from computer_assistant.collectors.memory_slots import MemorySlots
 from computer_assistant.collectors.os_info import OsInfo
@@ -14,6 +15,7 @@ MODELS = {
     "get_cpu_info": CpuInfo,
     "get_memory_info": MemoryInfo,
     "get_memory_slots": MemorySlots,
+    "get_disks": DiskInfo,
 }
 
 
