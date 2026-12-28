@@ -68,3 +68,21 @@ def test_a_follow_up_case_asks_the_earlier_question_first():
     llm = FakeLLM([Reply(text="one"), Reply(text="two")])
     run_case(case, llm)
     assert [m.text for m in llm.requests[1][0][1:]] == ["Before?", "one", "And?"]
+
+
+@pytest.mark.parametrize(
+    ("case_id", "wrong"),
+    [
+        (
+            "can-add",
+            "**No, you cannot add more RAM** without removing some. 1 free slot.",
+        ),
+        ("max", "The most RAM you can install is **48.0 GB** (64.0 GB minus 16.0 GB)."),
+        ("typo-2", "Jouw procesor is een AMD Ryzen 7 7735HS."),
+    ],
+)
+def test_wrong_answers_the_model_really_gave_now_fail(case_id, wrong):
+    case = next(case for case in CASES if case.id == case_id)
+    call = Reply(tool_calls=(ToolCall(name=case.tools[0]),))
+    failures = run_case(case, FakeLLM([call, Reply(text=wrong)]))[1]
+    assert any(failure.startswith("said") for failure in failures)

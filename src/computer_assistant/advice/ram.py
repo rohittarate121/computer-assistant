@@ -65,6 +65,7 @@ def _pressure(memory: Mapping[str, Any]) -> tuple[Pressure, str]:
 
 
 def _upgrade(slots: Mapping[str, Any]) -> tuple[Upgrade, str]:
+    """A plain yes or no first, so there is nothing for a model to work out."""
     total = slots.get("slots_total")
     used = slots.get("slots_used")
     installed = slots.get("modules_total_gb")
@@ -73,17 +74,20 @@ def _upgrade(slots: Mapping[str, Any]) -> tuple[Upgrade, str]:
         return Upgrade.UNKNOWN, "I could not tell whether this computer can take more."
     if installed >= maximum:
         return Upgrade.AT_MAXIMUM, (
-            f"The firmware reports a maximum of {maximum} GB, which is already installed."
+            f"Can you add more RAM? NO. The reported maximum of {maximum} GB "
+            "is already installed."
         )
     room = round(maximum - installed, 1)
     limit = (
-        f"The firmware reports a maximum of {maximum} GB "
+        f"Maximum RAM in total: {maximum} GB, as reported by the firmware "
         f"({installed} GB now, so {room} GB more)."
     )
+    question = "Can you add RAM without removing any?"
     if used < total:
-        return Upgrade.ADD_MODULE, f"Free slots: {total - used} of {total}. {limit}"
+        free = f"Free slots: {total - used} of {total}."
+        return Upgrade.ADD_MODULE, f"{question} YES. {free} {limit}"
     return Upgrade.REPLACE_MODULES, (
-        f"No slot is free, so modules would have to be replaced. {limit}"
+        f"{question} NO. No slot is free, so modules would have to be replaced. {limit}"
     )
 
 

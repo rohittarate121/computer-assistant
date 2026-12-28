@@ -77,3 +77,12 @@ def test_the_code_does_the_subtraction_so_the_model_need_not():
     text = " ".join(ram_advice(memory, SLOTS).lines)
     assert "4.6 GB used of 7.7 GB" in text
     assert "so 48.0 GB more" in text
+
+
+@pytest.mark.parametrize(
+    ("slots_used", "answer"),
+    [(1, "without removing any? YES."), (2, "without removing any? NO.")],
+)
+def test_code_answers_yes_or_no_about_adding_ram(slots_used, answer):
+    lines = ram_advice({"used_percent": 50.0}, SLOTS | {"slots_used": slots_used}).lines
+    assert answer in " ".join(lines)
