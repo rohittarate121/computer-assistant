@@ -36,5 +36,11 @@ SAFE_FIELDS: Mapping[str, Any] = MappingProxyType(
             "reported_max_gb": True,
             "modules": {"size_gb": True, "speed_mhz": True, "memory_type": True},
         },
+        "get_disks": {
+            "system_drive_total_gb": True,
+            "system_drive_free_gb": True,
+            "system_drive_used_percent": True,
+            "disks": {"size_gb": True, "media_type": True},
+        },
     }
 )
