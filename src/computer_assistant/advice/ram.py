@@ -108,3 +108,33 @@ def ram_advice(
             "Confirm the limit and the module type with the computer maker first."
         )
     return RamAdvice(pressure, upgrade, tuple(lines))
+
+
+def _fact(label: str, value: float | None, note: str) -> str:
+    """One labelled line. A value that was not read is "unknown", never a guess."""
+    shown = "unknown" if value is None else f"{value} GB ({note})"
+    return f"{label:<11}{shown}"
+
+
+def memory_fact_lines(
+    memory: Mapping[str, Any] | None, slots: Mapping[str, Any] | None
+) -> tuple[str, ...]:
+    """The memory figures for the user, each under its own label.
+
+    "Installed" is the physical modules. "Usable" is what the operating system can
+    use, which is often a little less. The AI never writes these lines.
+    """
+    memory, slots = memory or {}, slots or {}
+    usable, available = memory.get("total_gb"), memory.get("available_gb")
+    percent = memory.get("used_percent")
+    in_use = None
+    if usable is not None and available is not None:
+        in_use = round(usable - available, 1)
+    share = "now" if percent is None else f"now, {percent}% of usable"
+    return (
+        _fact("Installed:", slots.get("modules_total_gb"), "the memory modules"),
+        _fact("Usable:", usable, "what the operating system can use"),
+        _fact("In use:", in_use, share),
+        _fact("Available:", available, "now"),
+        _fact("Maximum:", slots.get("reported_max_gb"), "reported by the firmware"),
+    )
