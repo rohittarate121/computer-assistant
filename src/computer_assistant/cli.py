@@ -73,8 +73,10 @@ def _parser() -> argparse.ArgumentParser:
     evaluate = commands.add_parser(
         "eval", help="score a local model on fixed questions"
     )
-    evaluate.add_argument("--show-all", action="store_true", help="print passing answers too")
-        
+    evaluate.add_argument(
+        "--show-all", action="store_true", help="print passing answers too"
+    )
+
     evaluate.add_argument(
         "--model", default=DEFAULT_MODEL, help="a downloaded Ollama model"
     )
@@ -198,6 +200,10 @@ def _ask(question: str, model: str, store: ConsentStore, out: TextIO) -> int:
 
 
 def _print_answer(answer: Answer, out: TextIO) -> None:
+    if answer.memory_lines:
+        print("\nMemory facts (read by code, not by the AI):", file=out)
+        for line in answer.memory_lines:
+            print(f"  {line}", file=out)
     if answer.rule_check:
         print("\nRule check (worked out by code, this decides):", file=out)
         for line in answer.rule_check:

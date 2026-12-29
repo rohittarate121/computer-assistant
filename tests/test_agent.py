@@ -115,3 +115,21 @@ def test_an_invented_figure_is_flagged():
     replies = [wants("get_memory_info"), Reply(text="16.0 GB total, 100% used")]
     answer, _, _ = run(replies)
     assert answer.unverified == ("100%",)
+
+
+def test_memory_facts_come_from_code_whatever_the_model_says():
+    replies = [wants("get_memory_info"), Reply(text="You have 99 GB installed.")]
+    answer, _, _ = run(replies)
+    assert answer.memory_lines[1].startswith("Usable:    16.0 GB")
+    assert not any("99" in line for line in answer.memory_lines)
+
+
+def test_memory_facts_are_kept_when_the_model_fails():
+    answer, _, _ = run([wants("get_memory_info")])
+    assert answer.text == MODEL_FAILED
+    assert answer.memory_lines
+
+
+def test_other_questions_get_no_memory_facts():
+    answer, _, _ = run([wants("get_os_info"), Reply(text="Windows")])
+    assert answer.memory_lines == ()

@@ -1,14 +1,15 @@
 """The agent loop: the model picks tools, and this code decides what really happens.
 
 Every tool goes through the executor, and the model is only given the AI view of
-each result. The evidence list and the RAM verdict are built here, never by the model.
+each result. The evidence list, the memory facts and the RAM verdict are built here,
+never by the model.
 """
 
 import json
 from dataclasses import dataclass
 from typing import Protocol
 
-from computer_assistant.advice.ram import ram_advice
+from computer_assistant.advice.ram import memory_fact_lines, ram_advice
 from computer_assistant.grounding import unverified_figures
 from computer_assistant.llm.base import LLMError, LLMProvider, Message, Role, ToolOffer
 from computer_assistant.models import ToolResult
@@ -44,6 +45,7 @@ class Answer:
     error: str | None = None  # why the model failed, in our own words
     rule_check: tuple[str, ...] = ()  # the RAM verdict worked out by code
     unverified: tuple[str, ...] = ()  # figures in the text that no fact supports
+    memory_lines: tuple[str, ...] = ()  # labelled memory figures, written by code
 
 
 def ask(
@@ -65,6 +67,7 @@ def ask(
     ]
     evidence: dict[str, None] = {}  # a set that keeps its order
     rule_check: tuple[str, ...] = ()
+    memory_lines: tuple[str, ...] = ()
     facts: list[object] = []  # the data the model was really given
 
     def read(name: str) -> AiView:
@@ -77,7 +80,9 @@ def ask(
         unverified: tuple[str, ...] = ()
         if error is None:
             unverified = unverified_figures(text, facts, (question, *rule_check))
-        return Answer(text, tuple(evidence), error, rule_check, unverified)
+        return Answer(
+            text, tuple(evidence), error, rule_check, unverified, memory_lines
+        )
 
     try:
         while budget.start_round():
@@ -102,6 +107,7 @@ def ask(
                             )
                             advice = ram_advice(memory.data, slots.data)
                             rule_check = (*advice.lines, MODEL_NOTE)
+                            memory_lines = memory_fact_lines(memory.data, slots.data)
                         content = json.dumps(
                             json.loads(content) | {"rule_check": rule_check}
                         )

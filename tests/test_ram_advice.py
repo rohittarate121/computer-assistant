@@ -1,6 +1,11 @@
 import pytest
 
-from computer_assistant.advice.ram import Pressure, Upgrade, ram_advice
+from computer_assistant.advice.ram import (
+    Pressure,
+    Upgrade,
+    memory_fact_lines,
+    ram_advice,
+)
 
 SLOTS = {
     "slots_total": 2,
@@ -86,3 +91,23 @@ def test_the_code_does_the_subtraction_so_the_model_need_not():
 def test_code_answers_yes_or_no_about_adding_ram(slots_used, answer):
     lines = ram_advice({"used_percent": 50.0}, SLOTS | {"slots_used": slots_used}).lines
     assert answer in " ".join(lines)
+
+
+def test_every_memory_fact_has_its_own_label():
+    memory = {"total_gb": 15.3, "available_gb": 1.4, "used_percent": 90.8}
+    assert memory_fact_lines(memory, SLOTS) == (
+        "Installed: 16.0 GB (the memory modules)",
+        "Usable:    15.3 GB (what the operating system can use)",
+        "In use:    13.9 GB (now, 90.8% of usable)",
+        "Available: 1.4 GB (now)",
+        "Maximum:   64.0 GB (reported by the firmware)",
+    )
+
+
+def test_a_fact_that_was_not_read_says_unknown():
+    installed, usable, in_use, available, maximum = memory_fact_lines(
+        {"total_gb": 7.7}, None
+    )
+    assert "7.7 GB" in usable
+    for line in (installed, in_use, available, maximum):
+        assert line.endswith("unknown")

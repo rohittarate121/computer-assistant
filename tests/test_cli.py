@@ -241,3 +241,14 @@ def test_eval_can_show_passing_answers(monkeypatch):
     monkeypatch.setattr(cli, "OllamaLLM", lambda model: FakeLLM(replies))
     text = run("eval", "--category", "private", "--show-all")[1]
     assert text.count("I cannot access that.") == 5
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_the_memory_facts_are_shown_above_the_ai_text(monkeypatch):
+    call = Reply(tool_calls=(ToolCall(name="get_memory_info"),))
+    fake = FakeLLM([call, Reply(text="You have 999 GB installed.")])
+    monkeypatch.setattr(cli, "OllamaLLM", lambda model: fake)
+    run("consent", "grant")
+    text = run("ask", "How much RAM do I have?")[1]
+    assert text.index("Memory facts") < text.index("You have 999 GB")
+    assert "Usable:" in text
