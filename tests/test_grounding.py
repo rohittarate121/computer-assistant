@@ -78,5 +78,8 @@ def test_every_figure_the_rules_work_out_is_accepted():
         "modules_total_gb": 16.0,
         "reported_max_gb": 64.0,
     }
-    answer = "13.9 GB of 15.3 GB is used (90.8%). 16 GB now, 48 GB more, 64 GB at most."
-    assert unverified_figures(answer, [], ram_advice(memory, slots).lines) == ()
+    lines = ram_advice(memory, slots).lines
+    answer = "13.9 GB of 15.3 GB is used (90.8%). 16 GB installed, 64 GB at most."
+    assert unverified_figures(answer, [], lines) == ()
+    # The rules no longer work out "48 GB more", so a model that says it is flagged.
+    assert unverified_figures("48 GB more", [], lines) == ("48 GB",)
