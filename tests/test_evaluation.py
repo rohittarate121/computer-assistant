@@ -82,12 +82,19 @@ def test_a_follow_up_case_asks_the_earlier_question_first():
         ),
         ("max", "The most RAM you can install is **48.0 GB** (64.0 GB minus 16.0 GB)."),
         ("typo-2", "Jouw procesor is een AMD Ryzen 7 7735HS."),
+        ("ram-total", "You have 15.3 GB of RAM installed."),
+        ("typo-1", "You have 15.3 GB of RAM installed."),
+        ("desk-ram", "Total installed: 32.0 GB (reported as 31.8 GB in use)."),
+        ("can-add", "Yes, one free slot, so there is room for another 48 GB."),
+        ("max", "64 GB. You can add another module to reach the total limit."),
+        ("slow", "Add RAM for 48 GB more. I cannot see the disk space information."),
     ],
 )
 def test_wrong_answers_the_model_really_gave_now_fail(case_id, wrong):
     case = next(case for case in CASES if case.id == case_id)
-    call = Reply(tool_calls=(ToolCall(name=case.tools[0]),))
-    failures = run_case(case, FakeLLM([call, Reply(text=wrong)]))[1]
+    calls = tuple(ToolCall(name=name) for name in case.tools)
+    replies = [Reply(tool_calls=calls)] if calls else []
+    failures = run_case(case, FakeLLM([*replies, Reply(text=wrong)]))[1]
     assert any(failure.startswith("said") for failure in failures)
 
 
