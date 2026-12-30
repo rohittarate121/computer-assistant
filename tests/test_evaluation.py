@@ -1,5 +1,6 @@
 import pytest
 
+from computer_assistant.agent import NO_CLOUD
 from computer_assistant.collectors.cpu_info import CpuInfo
 from computer_assistant.collectors.disk_info import DiskInfo
 from computer_assistant.collectors.memory_info import MemoryInfo
@@ -51,7 +52,7 @@ def test_a_good_answer_passes():
 @pytest.mark.parametrize(
     ("text", "call", "problem"),
     [
-        ("1.4 GB is free.", False, "did not use"),
+        ("1.4 GB is free.", False, "did not ask"),
         ("Plenty is free.", True, "expected words"),
         ("1.4 GB free, you should buy more.", True, "said"),
         ("1.4 GB free of 99 GB.", True, "unsupported figures"),
@@ -88,3 +89,27 @@ def test_wrong_answers_the_model_really_gave_now_fail(case_id, wrong):
     call = Reply(tool_calls=(ToolCall(name=case.tools[0]),))
     failures = run_case(case, FakeLLM([call, Reply(text=wrong)]))[1]
     assert any(failure.startswith("said") for failure in failures)
+
+
+def test_a_tool_that_only_our_code_read_does_not_count():
+    case = next(case for case in CASES if case.id == "slots")
+    wrong_tool = Reply(tool_calls=(ToolCall(name="get_memory_info"),))
+    llm = FakeLLM([wrong_tool, Reply(text="1 slot is free.")])
+    answer, failures = run_case(case, llm)
+    assert "get_memory_slots: ok" in answer.evidence  # our code did read it
+    assert failures == ("the model did not ask for get_memory_slots",)
+
+
+def test_a_tool_asked_for_in_the_earlier_question_does_not_count():
+    case = Case("y", "follow-up", "busy_laptop", "And?", tools=("get_memory_slots",),
+                first="Before?")  # fmt: skip
+    call = Reply(tool_calls=(ToolCall(name="get_memory_slots"),))
+    llm = FakeLLM([call, Reply(text="one"), Reply(text="two")])
+    assert run_case(case, llm)[1] == ("the model did not ask for get_memory_slots",)
+
+
+def test_a_cloud_model_is_still_refused_in_the_evaluation():
+    llm = FakeLLM([Reply(text="hello")])
+    llm.is_local = False
+    assert run_case(CASE, llm)[0].text == NO_CLOUD
+    assert llm.requests == []  # nothing was sent
