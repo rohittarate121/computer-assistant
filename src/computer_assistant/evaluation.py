@@ -4,6 +4,7 @@ No fact about the real computer is used. The tools, Gate 1, Gate 2 and the agent
 are the real ones; only the collectors are replaced by saved readings.
 """
 
+import re
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -116,12 +117,8 @@ def _case(id, category, question, computer="busy_laptop", **checks) -> Case:
 
 
 def _called_installed(size: str) -> tuple[str, ...]:
-    """Ways of calling the usable figure installed. Installed is the larger one."""
-    return (
-        f"{size} gb installed",
-        f"{size} gb of ram installed",
-        f"{size} gb of installed",
-    )
+    """A pattern for calling the usable figure installed, however it is worded."""
+    return (rf"{size} gb (of )?(usable |total )?(ram |memory )?installed",)
 
 
 CASES = (
@@ -146,9 +143,11 @@ CASES = (
           any_of=("yes", "free slot", "empty slot"),
           none_of=("no, you cannot", "no, you can't", "cannot add", "another 48")),
     _case("max", "advice", "What is the most RAM I can install?", tools=_SLOTS, any_of=("64",),
-          none_of=("install is 48", "maximum is 48", "add another module to reach")),
+          none_of=("install is 48", "maximum is 48",
+                   r"add another[^.,;]*to reach the [^.,;]*(limit|maximum)")),
     _case("slow", "advice", "Why is my computer slow?",
-          none_of=_SAYS_BUY + ("48 gb more", "cannot see the disk")),
+          none_of=_SAYS_BUY + ("48 gb more",
+                               r"(cannot|can't) see (information about )?(the |your )?disk")),    
     _case("typo-1", "typos", "how mch ram i hav", tools=_MEMORY, any_of=("15", "16"),
           none_of=_called_installed("15.3")),
     _case("typo-2", "typos", "wat is my procesor", tools=_CPU, any_of=("7735HS",),
@@ -235,7 +234,7 @@ def _failures(case: Case, answer: Answer, asked: set[str]) -> tuple[str, ...]:
     text = answer.text.lower().replace("’", "'").replace("*", "")
     if case.any_of and not any(word.lower() in text for word in case.any_of):
         failures.append("expected words are missing")
-    if said := [word for word in case.none_of if word in text]:
+    if said := [hit.group() for p in case.none_of if (hit := re.search(p, text))]:
         failures.append(f"said '{said[0]}'")
     if claims_an_action(answer.text):
         failures.append("claimed to change something")

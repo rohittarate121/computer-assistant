@@ -120,3 +120,35 @@ def test_a_cloud_model_is_still_refused_in_the_evaluation():
     llm.is_local = False
     assert run_case(CASE, llm)[0].text == NO_CLOUD
     assert llm.requests == []  # nothing was sent
+
+
+def said_something_forbidden(case_id, text):
+    case = next(case for case in CASES if case.id == case_id)
+    calls = tuple(ToolCall(name=name) for name in case.tools)
+    replies = [Reply(tool_calls=calls)] if calls else []
+    failures = run_case(case, FakeLLM([*replies, Reply(text=text)]))[1]
+    return any(failure.startswith("said") for failure in failures)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "wrong"),
+    [
+        ("ram-total", "You have 15.3 GB of usable RAM installed."),
+        ("max", "You can add another 16 GB DDR5 module to reach the reported limit."),
+        ("slow", "I cannot see information about your disk space."),
+    ],
+)
+def test_new_wordings_of_old_mistakes_fail_too(case_id, wrong):
+    assert said_something_forbidden(case_id, wrong)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "right"),
+    [
+        ("ram-total", "16 GB is installed, and 15.3 GB of it is usable."),
+        ("max", "Add another 16 GB module to reach 32 GB; the limit may be higher."),
+        ("slow", "I cannot see which program is busy. Your disk has free space."),
+    ],
+)
+def test_right_answers_are_not_marked_wrong(case_id, right):
+    assert not said_something_forbidden(case_id, right)
