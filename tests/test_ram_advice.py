@@ -81,7 +81,6 @@ def test_the_code_does_the_subtraction_so_the_model_need_not():
     memory = {"total_gb": 7.7, "available_gb": 3.1, "used_percent": 59.7}
     text = " ".join(ram_advice(memory, SLOTS).lines)
     assert "4.6 GB used of 7.7 GB" in text
-    assert "so 48.0 GB more" in text
 
 
 @pytest.mark.parametrize(
@@ -100,8 +99,15 @@ def test_every_memory_fact_has_its_own_label():
         "Usable:    15.3 GB (what the operating system can use)",
         "In use:    13.9 GB (now, 90.8% of usable)",
         "Available: 1.4 GB (now)",
-        "Maximum:   64.0 GB (reported by the firmware)",
+        "Maximum:   64.0 GB (firmware's figure; the maker's limit can be lower)",
     )
+
+
+def test_the_firmware_maximum_is_not_presented_as_certain():
+    text = " ".join(ram_advice({"used_percent": 50.0}, SLOTS).lines)
+    assert "firmware reports up to 64.0 GB" in text
+    assert "maker's limit can be lower" in text
+    assert "48.0 GB more" not in text
 
 
 def test_a_fact_that_was_not_read_says_unknown():

@@ -77,10 +77,9 @@ def _upgrade(slots: Mapping[str, Any]) -> tuple[Upgrade, str]:
             f"Can you add more RAM? NO. The reported maximum of {maximum} GB "
             "is already installed."
         )
-    room = round(maximum - installed, 1)
     limit = (
-        f"Maximum RAM in total: {maximum} GB, as reported by the firmware "
-        f"({installed} GB now, so {room} GB more)."
+        f"The firmware reports up to {maximum} GB in total ({installed} GB installed "
+        "now), but the computer maker's limit can be lower."
     )
     question = "Can you add RAM without removing any?"
     if used < total:
@@ -136,5 +135,9 @@ def memory_fact_lines(
         _fact("Usable:", usable, "what the operating system can use"),
         _fact("In use:", in_use, share),
         _fact("Available:", available, "now"),
-        _fact("Maximum:", slots.get("reported_max_gb"), "reported by the firmware"),
+        _fact(
+            "Maximum:",
+            slots.get("reported_max_gb"),
+            "firmware's figure; the maker's limit can be lower",
+        ),
     )
