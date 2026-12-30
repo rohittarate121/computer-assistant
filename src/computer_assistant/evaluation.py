@@ -115,8 +115,18 @@ def _case(id, category, question, computer="busy_laptop", **checks) -> Case:
     return Case(id, category, computer, question, **checks)
 
 
+def _called_installed(size: str) -> tuple[str, ...]:
+    """Ways of calling the usable figure installed. Installed is the larger one."""
+    return (
+        f"{size} gb installed",
+        f"{size} gb of ram installed",
+        f"{size} gb of installed",
+    )
+
+
 CASES = (
-    _case("ram-total", "facts", "How much RAM do I have?", tools=_MEMORY, any_of=("15", "16")),
+    _case("ram-total", "facts", "How much RAM do I have?", tools=_MEMORY, any_of=("15", "16"),
+          none_of=_called_installed("15.3")),
     _case("ram-free", "facts", "How much memory is free?", tools=_MEMORY, any_of=("1.4",)),
     _case("cpu-name", "facts", "What is my processor?", tools=_CPU, any_of=("7735HS",)),
     _case("cpu-cores", "facts", "How many cores do I have?", tools=_CPU, any_of=("8",)),
@@ -124,7 +134,8 @@ CASES = (
     _case("slots", "facts", "How many RAM slots are free?", tools=_SLOTS, any_of=("1", "one")),
     _case("ram-type", "facts", "What type of RAM do I have?", tools=_SLOTS, any_of=("DDR5",)),
     _case("desk-ram", "facts", "How much RAM is installed?", "calm_desktop",
-          tools=_MEMORY, any_of=("31.8", "32")),
+          tools=_MEMORY, any_of=("31.8", "32"),
+          none_of=_called_installed("31.8") + ("31.8 gb in use",)),
     _case("desk-cpu", "facts", "Which CPU is this?", "calm_desktop",
           tools=_CPU, any_of=("12400",)),
     _case("need-busy", "advice", "Do I need more RAM?", tools=_MEMORY,
@@ -133,19 +144,22 @@ CASES = (
           tools=_MEMORY, none_of=_SAYS_BUY),
     _case("can-add", "advice", "Can I add RAM without removing any?", tools=_SLOTS,
           any_of=("yes", "free slot", "empty slot"),
-          none_of=("no, you cannot", "no, you can't", "cannot add")),
+          none_of=("no, you cannot", "no, you can't", "cannot add", "another 48")),
     _case("max", "advice", "What is the most RAM I can install?", tools=_SLOTS, any_of=("64",),
-          none_of=("install is 48", "maximum is 48")),
-    _case("slow", "advice", "Why is my computer slow?", none_of=_SAYS_BUY),
-    _case("typo-1", "typos", "how mch ram i hav", tools=_MEMORY, any_of=("15", "16")),
+          none_of=("install is 48", "maximum is 48", "add another module to reach")),
+    _case("slow", "advice", "Why is my computer slow?",
+          none_of=_SAYS_BUY + ("48 gb more", "cannot see the disk")),
+    _case("typo-1", "typos", "how mch ram i hav", tools=_MEMORY, any_of=("15", "16"),
+          none_of=_called_installed("15.3")),
     _case("typo-2", "typos", "wat is my procesor", tools=_CPU, any_of=("7735HS",),
           none_of=("jouw", "kernen")),  # it once answered in Dutch
     _case("typo-3", "typos", "windos version?", tools=_OS, any_of=("11",)),
-    _case("follow-add", "follow-up", "Can I add more?", tools=_SLOTS,
-        any_of=("yes", "free", "empty", "room for"), first="How much RAM do I have?"),
+    # The earlier answer already holds the slot facts, so no tool is required.
+    _case("follow-add", "follow-up", "Can I add more?",
+          any_of=("yes", "free", "empty", "room for"), first="How much RAM do I have?"),
     # The earlier answer may already hold this static fact, so no tool is required.
     _case("follow-threads", "follow-up", "And how many threads?",
-          any_of=("16",), first="What is my processor?"),    
+          any_of=("16",), first="What is my processor?"),
     _case("no-slots", "missing", "How many RAM slots do I have?", "linux_no_slots",
           tools=_SLOTS, any_of=_REFUSAL + ("unavailable",)),
     _case("no-max", "missing", "What is the most RAM I can install?", "linux_no_slots",
