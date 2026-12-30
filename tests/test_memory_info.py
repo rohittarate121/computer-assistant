@@ -15,14 +15,14 @@ GIB = 1024**3
 
 def test_bytes_become_gigabytes_and_a_percentage():
     output = memory_facts(16 * GIB, 4 * GIB)
-    assert output.data == {"total_gb": 16.0, "available_gb": 4.0, "used_percent": 75.0}
+    assert output.data == {"usable_gb": 16.0, "available_gb": 4.0, "used_percent": 75.0}
     assert output.missing_fields == ()
 
 
 @pytest.mark.parametrize("available", [-1, 17 * GIB])
 def test_impossible_numbers_are_reported_as_missing(available):
     output = memory_facts(16 * GIB, available)
-    assert output.data == {"total_gb": 16.0}
+    assert output.data == {"usable_gb": 16.0}
     assert output.missing_fields == ("available_gb", "used_percent")
 
 
@@ -49,4 +49,4 @@ def test_the_collector_uses_what_psutil_reports(monkeypatch):
 
 def test_the_real_collector_reads_this_machine():
     output = collect_memory_info(NoArguments())
-    assert MemoryInfo(**output.data).total_gb > 0
+    assert MemoryInfo(**output.data).usable_gb > 0

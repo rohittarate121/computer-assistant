@@ -28,7 +28,7 @@ def registry(calls):
 
     def partial(_):
         calls.append("get_memory_slots")
-        return HandlerOutput(data={"total_gb": 16}, missing_fields=("slots_free",))
+        return HandlerOutput(data={"usable_gb": 16}, missing_fields=("slots_free",))
 
     def unavailable(_):
         raise ToolUnavailable("lsblk is not installed")
