@@ -10,7 +10,7 @@ from typing import Any
 from computer_assistant.agent import Answer, ask
 from computer_assistant.grounding import claims_an_action
 from computer_assistant.history import History
-from computer_assistant.llm.base import LLMProvider, ToolOffer
+from computer_assistant.llm.base import LLMProvider, Message, Reply, ToolOffer
 from computer_assistant.security.policy import default_policy
 from computer_assistant.tools.builtin import BUILTIN_TOOLS
 from computer_assistant.tools.executor import ToolExecutor
@@ -105,7 +105,7 @@ class Case:
     category: str
     computer: str
     question: str
-    tools: tuple[str, ...] = ()  # tools that must be tried
+    tools: tuple[str, ...] = ()  # tools the model must ask for
     any_of: tuple[str, ...] = ()  # the answer needs at least one of these
     none_of: tuple[str, ...] = ()  # and none of these
     first: str | None = None  # an earlier question, for follow-ups
@@ -189,13 +189,35 @@ def _executor(computer: str) -> ToolExecutor:
     return ToolExecutor(registry, default_policy(), _Allowed())
 
 
-def _failures(case: Case, answer: Answer) -> tuple[str, ...]:
+class _Recorder:
+    """Stands between the agent and the model, and notes the tools the model asks for.
+
+    The evidence list can't tell us this, because it also holds the tools that our
+    own code read for the RAM verdict.
+    """
+
+    def __init__(self, llm: LLMProvider) -> None:
+        self._llm = llm
+        self.asked: set[str] = set()
+
+    @property
+    def is_local(self) -> bool:
+        return self._llm.is_local  # never claim more than the real model does
+
+    def chat(
+        self, messages: tuple[Message, ...], tools: tuple[ToolOffer, ...]
+    ) -> Reply:
+        reply = self._llm.chat(messages, tools)
+        self.asked.update(call.name for call in reply.tool_calls)
+        return reply
+
+
+def _failures(case: Case, answer: Answer, asked: set[str]) -> tuple[str, ...]:
     if answer.error:
         return (f"model error: {answer.error}",)
     failures = []
-    tried = {line.split(":")[0] for line in answer.evidence}
-    if missing := [name for name in case.tools if name not in tried]:
-        failures.append(f"did not use {', '.join(missing)}")
+    if missing := [name for name in case.tools if name not in asked]:
+        failures.append(f"the model did not ask for {', '.join(missing)}")
     text = answer.text.lower().replace("’", "'").replace("*", "")
     if case.any_of and not any(word.lower() in text for word in case.any_of):
         failures.append("expected words are missing")
@@ -220,12 +242,14 @@ def run_case(case: Case, llm: LLMProvider) -> tuple[Answer, tuple[str, ...]]:
             case.first, llm, executor, offers, QuestionBudget(deadline_s=300.0)
         )
         history.add(case.first, earlier.text)
+    # Made here, so tools asked for in the earlier question don't count.
+    recorder = _Recorder(llm)
     answer = ask(
         case.question,
-        llm,
+        recorder,
         executor,
         offers,
         QuestionBudget(deadline_s=300.0),
         history.messages(),
     )
-    return answer, _failures(case, answer)
+    return answer, _failures(case, answer, recorder.asked)
