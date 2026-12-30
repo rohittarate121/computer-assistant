@@ -20,7 +20,7 @@ class StubExecutor:
             status=Status.OK,
             kind=DataKind.LIVE,
             source="test",
-            data={"total_gb": 16.0, "secret_note": "PRIVATE"},
+            data={"usable_gb": 16.0, "secret_note": "PRIVATE"},
         )
 
 
@@ -50,7 +50,7 @@ def test_a_tool_is_run_and_its_result_goes_back_to_the_model():
     assert answer.text == "16 GB"
     assert answer.evidence[0] == "get_memory_info: ok"
     assert executor.calls == [("get_memory_info", None), ("get_memory_slots", None)]
-    assert json.loads(tool_texts(llm)[0])["data"] == {"total_gb": 16.0}
+    assert json.loads(tool_texts(llm)[0])["data"] == {"usable_gb": 16.0}
 
 
 def test_unapproved_fields_never_reach_the_model():

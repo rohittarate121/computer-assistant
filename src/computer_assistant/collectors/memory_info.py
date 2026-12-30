@@ -14,7 +14,7 @@ _UNREADABLE = "the memory information could not be read"
 class MemoryInfo(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    total_gb: float = Field(gt=0)
+    usable_gb: float = Field(gt=0)
     available_gb: float | None = Field(default=None, ge=0)
     used_percent: float | None = Field(default=None, ge=0, le=100)
 
@@ -25,7 +25,7 @@ def memory_facts(total: int, available: int) -> HandlerOutput:
         raise ToolFailure(_UNREADABLE)
     sensible = 0 <= available <= total
     info = MemoryInfo(
-        total_gb=round(total / _GIB, 1),
+        usable_gb=round(total / _GIB, 1),
         available_gb=round(available / _GIB, 1) if sensible else None,
         used_percent=round((total - available) * 100 / total, 1) if sensible else None,
     )

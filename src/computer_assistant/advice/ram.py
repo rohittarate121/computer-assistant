@@ -53,10 +53,11 @@ def _pressure(memory: Mapping[str, Any]) -> tuple[Pressure, str]:
     if used is None:
         return Pressure.UNKNOWN, "I could not read how much memory is in use."
     now = f"Memory in use right now: {used}%."
-    total, available = memory.get("total_gb"), memory.get("available_gb")
-    if total is not None and available is not None:
+    usable, available = memory.get("usable_gb"), memory.get("available_gb")
+    if usable is not None and available is not None:
         # "GB" follows both numbers, so the figure check can read each one.
-        now = f"{now[:-1]} ({round(total - available, 1)} GB used of {total} GB)."
+        in_use = round(usable - available, 1)
+        now = f"{now[:-1]} ({in_use} GB used of {usable} GB usable)."
     if used >= TIGHT_PERCENT:
         return Pressure.TIGHT, f"{now} That is very high."
     if used >= BUSY_PERCENT:
@@ -124,7 +125,7 @@ def memory_fact_lines(
     use, which is often a little less. The AI never writes these lines.
     """
     memory, slots = memory or {}, slots or {}
-    usable, available = memory.get("total_gb"), memory.get("available_gb")
+    usable, available = memory.get("usable_gb"), memory.get("available_gb")
     percent = memory.get("used_percent")
     in_use = None
     if usable is not None and available is not None:

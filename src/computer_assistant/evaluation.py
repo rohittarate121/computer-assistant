@@ -35,7 +35,7 @@ def _computer(os_name, cpu, cores, total, available, used, slots) -> dict[str, A
             "logical_processors": cores * 2,
         },
         "get_memory_info": {
-            "total_gb": total,
+            "usable_gb": total,
             "available_gb": available,
             "used_percent": used,
         },

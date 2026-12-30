@@ -7,8 +7,8 @@ from computer_assistant.security.field_rules import SAFE_FIELDS
 # If this test fails, you changed what the AI is allowed to see. Then:
 #   1. Raise POLICY_VERSION in security/consent.py, so users are asked again.
 #   2. Update the two values below.
-EXPECTED_POLICY_VERSION = 5
-EXPECTED_FIELDS_FINGERPRINT = "db89d5ba8a4a6eeb"
+EXPECTED_POLICY_VERSION = 6
+EXPECTED_FIELDS_FINGERPRINT = "a55364112a5bd1c8"
 
 
 def fingerprint(rules) -> str:

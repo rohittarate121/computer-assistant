@@ -78,7 +78,7 @@ def test_the_verdict_comes_first_and_high_usage_proves_nothing():
 
 
 def test_the_code_does_the_subtraction_so_the_model_need_not():
-    memory = {"total_gb": 7.7, "available_gb": 3.1, "used_percent": 59.7}
+    memory = {"usable_gb": 7.7, "available_gb": 3.1, "used_percent": 59.7}
     text = " ".join(ram_advice(memory, SLOTS).lines)
     assert "4.6 GB used of 7.7 GB" in text
 
@@ -93,7 +93,7 @@ def test_code_answers_yes_or_no_about_adding_ram(slots_used, answer):
 
 
 def test_every_memory_fact_has_its_own_label():
-    memory = {"total_gb": 15.3, "available_gb": 1.4, "used_percent": 90.8}
+    memory = {"usable_gb": 15.3, "available_gb": 1.4, "used_percent": 90.8}
     assert memory_fact_lines(memory, SLOTS) == (
         "Installed: 16.0 GB (the memory modules)",
         "Usable:    15.3 GB (what the operating system can use)",
@@ -112,7 +112,7 @@ def test_the_firmware_maximum_is_not_presented_as_certain():
 
 def test_a_fact_that_was_not_read_says_unknown():
     installed, usable, in_use, available, maximum = memory_fact_lines(
-        {"total_gb": 7.7}, None
+        {"usable_gb": 7.7}, None
     )
     assert "7.7 GB" in usable
     for line in (installed, in_use, available, maximum):
