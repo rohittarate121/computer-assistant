@@ -275,10 +275,18 @@ def _chat(
             else:
                 print("Thinking...", file=out, flush=True)
                 budget = QuestionBudget(deadline_s=300.0)
-                answer = ask(line, llm, executor, _offers(), budget, history.messages())
+                answer = ask(
+                    line,
+                    llm,
+                    executor,
+                    _offers(),
+                    budget,
+                    history.messages(),
+                    history.figures(),
+                )
                 _print_answer(answer, out)
                 if not answer.error:
-                    history.add(line, answer.text)
+                    history.add(line, answer.text, answer.figures)
         except (EOFError, KeyboardInterrupt):
             print(file=out)
             return 0

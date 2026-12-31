@@ -30,3 +30,19 @@ def test_forgetting_removes_everything():
     history.add("q", "a")
     history.clear()
     assert history.messages() == ()
+
+
+def test_figures_are_kept_only_as_long_as_their_exchange():
+    history = History()
+    history.add("q0", "a", frozenset({(64.0, "gb")}))
+    assert history.figures() == {(64.0, "gb")}
+    for number in range(MAX_EXCHANGES):
+        history.add(f"q{number + 1}", "a")
+    assert history.figures() == frozenset()
+
+
+def test_forgetting_also_forgets_the_figures():
+    history = History()
+    history.add("q", "a", frozenset({(64.0, "gb")}))
+    history.clear()
+    assert history.figures() == frozenset()

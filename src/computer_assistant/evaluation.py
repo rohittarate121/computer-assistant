@@ -254,7 +254,7 @@ def run_case(case: Case, llm: LLMProvider) -> tuple[Answer, tuple[str, ...]]:
         earlier = ask(
             case.first, llm, executor, offers, QuestionBudget(deadline_s=300.0)
         )
-        history.add(case.first, earlier.text)
+        history.add(case.first, earlier.text, earlier.figures)
     # Made here, so tools asked for in the earlier question don't count.
     recorder = _Recorder(llm)
     answer = ask(
@@ -264,5 +264,6 @@ def run_case(case: Case, llm: LLMProvider) -> tuple[Answer, tuple[str, ...]]:
         offers,
         QuestionBudget(deadline_s=300.0),
         history.messages(),
+        history.figures(),
     )
     return answer, _failures(case, answer, recorder.asked)

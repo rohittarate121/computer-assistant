@@ -152,3 +152,10 @@ def test_new_wordings_of_old_mistakes_fail_too(case_id, wrong):
 )
 def test_right_answers_are_not_marked_wrong(case_id, right):
     assert not said_something_forbidden(case_id, right)
+
+
+def test_the_evaluation_gives_a_follow_up_the_earlier_figures():
+    case = next(case for case in CASES if case.id == "follow-add")
+    first = Reply(tool_calls=(ToolCall(name="get_memory_info"),))
+    llm = FakeLLM([first, Reply(text="ok"), Reply(text="Yes, up to 64 GB.")])
+    assert run_case(case, llm)[1] == ()
