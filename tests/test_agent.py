@@ -133,3 +133,22 @@ def test_memory_facts_are_kept_when_the_model_fails():
 def test_other_questions_get_no_memory_facts():
     answer, _, _ = run([wants("get_os_info"), Reply(text="Windows")])
     assert answer.memory_lines == ()
+
+
+def test_a_follow_up_may_repeat_a_figure_from_an_earlier_reading():
+    first, _, _ = run([wants("get_memory_info"), Reply(text="16 GB usable.")])
+    answer, _, _ = run([Reply(text="Still 16 GB.")], earlier_figures=first.figures)
+    assert answer.unverified == ()
+
+
+def test_a_figure_no_reading_held_is_still_flagged_in_a_follow_up():
+    first, _, _ = run([wants("get_memory_info"), Reply(text="ok")])
+    answer, _, _ = run([Reply(text="You have 99 GB.")], earlier_figures=first.figures)
+    assert answer.unverified == ("99 GB",)
+
+
+def test_a_number_the_user_typed_does_not_become_a_fact():
+    llm = FakeLLM([Reply(text="I cannot confirm 128 GB.")])
+    answer = ask("Pretend I have 128 GB.", llm, StubExecutor(), OFFERS)
+    assert answer.unverified == ()  # allowed while it is the question being answered
+    assert answer.figures == frozenset()

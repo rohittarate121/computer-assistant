@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from computer_assistant.advice.ram import memory_fact_lines, ram_advice
-from computer_assistant.grounding import unverified_figures
+from computer_assistant.grounding import Figures, known_figures, unverified_figures
 from computer_assistant.llm.base import LLMError, LLMProvider, Message, Role, ToolOffer
 from computer_assistant.models import ToolResult
 from computer_assistant.security.redaction import AiView, redact_for_ai
@@ -46,6 +46,7 @@ class Answer:
     rule_check: tuple[str, ...] = ()  # the RAM verdict worked out by code
     unverified: tuple[str, ...] = ()  # figures in the text that no fact supports
     memory_lines: tuple[str, ...] = ()  # labelled memory figures, written by code
+    figures: Figures = frozenset()  # what this question's readings held
 
 
 def ask(
@@ -55,6 +56,7 @@ def ask(
     tools: tuple[ToolOffer, ...],
     budget: QuestionBudget | None = None,
     history: tuple[Message, ...] = (),
+    earlier_figures: Figures = frozenset(),
 ) -> Answer:
     """Answer one question. A budget is used for one question only."""
     if llm.is_local is not True:
@@ -79,9 +81,17 @@ def ask(
     def done(text: str, error: str | None = None) -> Answer:
         unverified: tuple[str, ...] = ()
         if error is None:
-            unverified = unverified_figures(text, facts, (question, *rule_check))
+            allowed = (question, *rule_check)
+            unverified = unverified_figures(text, facts, allowed, earlier_figures)
         return Answer(
-            text, tuple(evidence), error, rule_check, unverified, memory_lines
+            text,
+            tuple(evidence),
+            error,
+            rule_check,
+            unverified,
+            memory_lines,
+            # Readings only: a number the user or the model typed is not a fact.
+            known_figures(facts, rule_check),
         )
 
     try:

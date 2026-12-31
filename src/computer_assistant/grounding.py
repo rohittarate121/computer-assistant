@@ -7,6 +7,7 @@ the wrong label, or that a sentence without numbers is wrong.
 import re
 from collections.abc import Iterable, Mapping
 
+Figures = frozenset[tuple[float, str]]  # (number, unit), such as (64.0, "gb")
 _FIGURE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(GB|GiB|MHz|%)", re.IGNORECASE)
 _KEY_UNITS = {"_gb": "gb", "_percent": "%", "_mhz": "mhz"}
 # "I will restart", "I have deleted". "I will not" and "I cannot" do not match.
@@ -46,15 +47,24 @@ def _matches(number: str, fact: float) -> bool:
     return abs(float(number) - fact) <= 0.5  # "91%" is fine for 91.3
 
 
-def unverified_figures(
-    answer: str, data: Iterable[object], texts: Iterable[str] = ()
-) -> tuple[str, ...]:
-    """Figures in the answer that appear in neither the data nor the given texts."""
+def known_figures(data: Iterable[object], texts: Iterable[str] = ()) -> Figures:
+    """The figures that tool data and the given texts support."""
     known: set[tuple[float, str]] = set()
     for item in data:
         known |= _from_data(item)
     for text in texts:
         known |= _from_text(text)
+    return frozenset(known)
+
+
+def unverified_figures(
+    answer: str,
+    data: Iterable[object],
+    texts: Iterable[str] = (),
+    earlier: Figures = frozenset(),
+) -> tuple[str, ...]:
+    """Figures in the answer that no data, text or earlier reading supports."""
+    known = known_figures(data, texts) | earlier
     unknown = {
         number + ("%" if unit == "%" else f" {unit}"): None
         for number, unit in _FIGURE.findall(answer)
