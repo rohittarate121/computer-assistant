@@ -125,9 +125,10 @@ def test_a_fact_that_was_not_read_says_unknown():
     [
         ([90.0] * 12, "LIKELY YES"),
         ([90.0] * 9 + [60.0] * 3, "LIKELY YES"),  # exactly three in four
-        ([90.0] * 8 + [60.0] * 4, "NOT CLEAR"),
-        ([80.0] * 12, "NOT CLEAR"),  # busy all the time, never very full
-        ([40.0] * 12, "NO SIGN"),
+        ([90.0] * 8 + [60.0] * 4, "very full only some of the time"),
+        ([90.0] + [60.0] * 11, "very full only some of the time"),
+        ([75.0] * 12, "busy, but never very full"),
+        ([40.0] * 12, "NO SIGN that"),
         ([99.0] * 11, "NOT PROVEN"),  # too few readings
         ([], "CANNOT TELL"),
     ],

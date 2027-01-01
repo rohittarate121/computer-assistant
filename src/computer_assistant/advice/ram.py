@@ -163,10 +163,14 @@ def sampled_advice(
         verdict = (
             "LIKELY YES, more RAM would help. Memory was very full most of the time."
         )
-    elif full == 0 and typical < BUSY_PERCENT:
-        verdict = "NO SIGN that you need more RAM in this period."
+    elif full:
+        verdict = "NOT CLEAR. Memory was very full only some of the time."
+    elif typical >= BUSY_PERCENT:
+        verdict = (
+            "NO SIGN YET that you need more RAM. Memory was busy, but never very full."
+        )
     else:
-        verdict = "NOT CLEAR. Memory was busy, but not very full most of the time."
+        verdict = "NO SIGN that you need more RAM in this period."
     return (
         f"Verdict: {verdict}",
         (
