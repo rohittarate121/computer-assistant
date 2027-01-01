@@ -4,9 +4,10 @@ One reading shows how busy the memory is now, not how it usually is, so the
 wording never goes further than that.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
+from statistics import median
 from typing import Any
 
 BUSY_PERCENT = 70.0
@@ -141,4 +142,39 @@ def memory_fact_lines(
             slots.get("reported_max_gb"),
             "firmware's figure; the maker's limit can be lower",
         ),
+    )
+
+
+MIN_READINGS = 12  # two minutes, at one reading every 10 seconds
+
+
+def sampled_advice(
+    percents: Sequence[float], slots: Mapping[str, Any] | None
+) -> tuple[str, ...]:
+    """The verdict for memory readings taken over a few minutes of normal work."""
+    if not percents:
+        return ("Verdict: I CANNOT TELL. No memory reading worked.",)
+    total = len(percents)
+    full = sum(percent >= TIGHT_PERCENT for percent in percents)
+    typical = round(median(percents), 1)
+    if total < MIN_READINGS:
+        verdict = "NOT PROVEN. There are too few readings; measure 2 minutes or more."
+    elif full * 4 >= total * 3:  # three readings in four, or more
+        verdict = (
+            "LIKELY YES, more RAM would help. Memory was very full most of the time."
+        )
+    elif full == 0 and typical < BUSY_PERCENT:
+        verdict = "NO SIGN that you need more RAM in this period."
+    else:
+        verdict = "NOT CLEAR. Memory was busy, but not very full most of the time."
+    return (
+        f"Verdict: {verdict}",
+        (
+            f"Readings: {total}. Lowest {min(percents)}%, typical {typical}%, "
+            f"highest {max(percents)}%."
+        ),
+        f"Very full ({TIGHT_PERCENT}% or more) in {full} of {total} readings.",
+        _upgrade(slots or {})[1],
+        "This covers only the minutes measured, so measure during your normal work.",
+        "Confirm the limit and the module type with the computer maker first.",
     )

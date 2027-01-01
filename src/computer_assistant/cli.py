@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TextIO
 
-from computer_assistant.advice.ram import ram_advice
+from computer_assistant.advice.ram import ram_advice, sampled_advice
 from computer_assistant.agent import Answer, ask
 from computer_assistant.audit import AuditedExecutor, AuditLog, default_audit_path
 from computer_assistant.evaluation import CASES, run_case
@@ -58,7 +58,10 @@ def _parser() -> argparse.ArgumentParser:
     specs.add_argument(
         "--ai-view", action="store_true", help="also show what an AI may see"
     )
-    commands.add_parser("ram", help="memory advice from fixed rules (no AI involved)")
+    ram = commands.add_parser("ram", help="memory advice from fixed rules (no AI)")
+    ram.add_argument(
+        "--minutes", type=int, help="measure for 1 to 30 minutes, not just once"
+    )
     commands.add_parser("demo", help="watch the agent loop with a pretend AI model")
     asking = commands.add_parser("ask", help="ask a local AI model (needs Ollama)")
     asking.add_argument("question")
@@ -158,11 +161,13 @@ def _executor(
     )
 
 
-def _ram(store: ConsentStore, out: TextIO) -> int:
+def _ram(store: ConsentStore, minutes: int | None, out: TextIO) -> int:
     if not store.allows(Scope.COMPUTER_DATA):
         print(_NEED_CONSENT, file=out)
         return 1
     executor = _executor(store)
+    if minutes is not None:
+        return _ram_over_time(executor, minutes, out)
     memory = executor.execute("get_memory_info")
     slots = executor.execute("get_memory_slots")
     # Advice is built from the AI view, so it only uses approved fields.
@@ -170,6 +175,33 @@ def _ram(store: ConsentStore, out: TextIO) -> int:
     for line in advice.lines:
         print(line, file=out)
     return 0 if memory.status in (Status.OK, Status.PARTIAL) else 1
+
+
+def _ram_over_time(executor: AuditedExecutor, minutes: int, out: TextIO) -> int:
+    """Read memory use every few seconds, then give one verdict. Nothing is stored."""
+    if not 1 <= minutes <= 30:
+        print("Choose 1 to 30 minutes.", file=out)
+        return 2
+    gap_s = 10  # longer than the 5 seconds in which a reading is reused
+    count = minutes * 60 // gap_s
+    print(f"Reading memory every {gap_s} seconds, {count} times.", file=out)
+    print("Use your computer as usual. Ctrl+C stops early.", file=out)
+    print(f"A loaded AI model counts too: ollama stop {DEFAULT_MODEL}", file=out)
+    percents: list[float] = []
+    try:
+        for number in range(1, count + 1):
+            if number > 1:
+                time.sleep(gap_s)
+            data = redact_for_ai(executor.execute("get_memory_info")).data or {}
+            if (used := data.get("used_percent")) is not None:
+                percents.append(used)
+                print(f"  {number}/{count}: {used}% in use", file=out, flush=True)
+    except KeyboardInterrupt:
+        print("Stopped early.", file=out)
+    slots = redact_for_ai(executor.execute("get_memory_slots")).data
+    for line in sampled_advice(percents, slots):
+        print(line, file=out)
+    return 0 if percents else 1
 
 
 def _printable(text: str) -> str:
@@ -376,7 +408,7 @@ def main(
     if args.command == "consent":
         return _consent(args.action, store, input_fn, out)
     if args.command == "ram":
-        return _ram(store, out)
+        return _ram(store, args.minutes, out)
     if args.command == "ask":
         return _ask(args.question, args.model, store, out)
     if args.command == "chat":
