@@ -252,3 +252,33 @@ def test_the_memory_facts_are_shown_above_the_ai_text(monkeypatch):
     text = run("ask", "How much RAM do I have?")[1]
     assert text.index("Memory facts") < text.index("You have 999 GB")
     assert "Usable:" in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_ram_can_measure_over_some_minutes(monkeypatch):
+    waits = []
+    monkeypatch.setattr(cli.time, "sleep", waits.append)
+    run("consent", "grant")
+    code, text = run("ram", "--minutes", "2")
+    assert code == 0
+    assert waits == [10] * 11
+    assert "12/12" in text
+    assert "Readings: 12." in text
+
+
+@pytest.mark.skipif(not SUPPORTED, reason="only Windows and Linux are supported")
+def test_stopping_early_still_gives_a_verdict(monkeypatch):
+    def stop(seconds):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", stop)
+    run("consent", "grant")
+    text = run("ram", "--minutes", "5")[1]
+    assert "Stopped early." in text
+    assert "NOT PROVEN" in text
+
+
+@pytest.mark.parametrize("minutes", ["0", "31"])
+def test_the_measuring_time_is_limited(minutes):
+    run("consent", "grant")
+    assert run("ram", "--minutes", minutes)[0] == 2

@@ -5,6 +5,7 @@ from computer_assistant.advice.ram import (
     Upgrade,
     memory_fact_lines,
     ram_advice,
+    sampled_advice,
 )
 
 SLOTS = {
@@ -117,3 +118,26 @@ def test_a_fact_that_was_not_read_says_unknown():
     assert "7.7 GB" in usable
     for line in (installed, in_use, available, maximum):
         assert line.endswith("unknown")
+
+
+@pytest.mark.parametrize(
+    ("percents", "verdict"),
+    [
+        ([90.0] * 12, "LIKELY YES"),
+        ([90.0] * 9 + [60.0] * 3, "LIKELY YES"),  # exactly three in four
+        ([90.0] * 8 + [60.0] * 4, "NOT CLEAR"),
+        ([80.0] * 12, "NOT CLEAR"),  # busy all the time, never very full
+        ([40.0] * 12, "NO SIGN"),
+        ([99.0] * 11, "NOT PROVEN"),  # too few readings
+        ([], "CANNOT TELL"),
+    ],
+)
+def test_the_verdict_for_readings_over_time(percents, verdict):
+    assert verdict in sampled_advice(percents, SLOTS)[0]
+
+
+def test_readings_over_time_are_summed_up_by_code():
+    lines = sampled_advice([60.0] * 6 + [90.0] * 6, SLOTS)
+    assert "Lowest 60.0%, typical 75.0%, highest 90.0%" in lines[1]
+    assert "in 6 of 12 readings" in lines[2]
+    assert "without removing any? YES." in lines[3]
